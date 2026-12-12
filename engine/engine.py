@@ -368,6 +368,8 @@ def reply_content(cfg, context, targets, activity=False, followup=False, reply_c
                 "目标贴吧发言规则": rules}
     vision=picture_context(cfg,context,targets)
     if vision:material["配图观察（非引文）"]=vision
+    if followup and cfg.get("_own_topic_comment"):
+        material["对话位置"] = "你是主帖作者，正在回应别人直接留在主帖下的评论。"
     if notification_history:
         material["机器人已经发出的相关回复和对应来信"] = notification_history
     if image_prompt:
@@ -709,7 +711,7 @@ def _readback(cfg, job):
             return {"state": "verified"}
         return {"state": "unknown"}
     actor = job.get("actor") or verified_actor(cfg)
-    if job.get("via") == "app_api":
+    if job.get("via") == "app_api" or (job.get("webFallback") and not reply_checkpoint(job)):
         if job.get("parent"):
             return nested_readback(cfg, job)
         candidate = job.get("appReceipt", {}).get("pid")
@@ -722,6 +724,8 @@ def _readback(cfg, job):
     else:
         reservation = ROOT / 'receipts' / ("v2-" + job["key"] + ".attempt.json")
         if not reservation.is_file():
+            if job.get("webFallback"):
+                return {"state": "unknown", "reason": "partial_receipt"}
             return {"state": "blocked_before_click", "reason": "未留下一次性发布凭据"}
         if job.get("parent"):
             return nested_readback(cfg, job)
@@ -848,6 +852,84 @@ def prepare_drawing(job, prompt):
 
 
 
+def web_fallback_policy(cfg):
+    """Attempts count the first browser visit, never the initial App request."""
+    def bounded(value, default, limit):
+        try:
+            return min(limit, max(1, int(value)))
+        except (TypeError, ValueError, OverflowError):
+            return default
+
+    attempts = bounded(cfg.get("reply_web_attempts"), 3, 5)
+    delays = cfg.get("reply_web_intervals")
+    if not isinstance(delays, list) or not delays:
+        delays = [2, 5]
+    return attempts, [bounded(v, 5, 60) for v in delays[:4]]
+
+
+def reply_checkpoint(job):
+    return any((ROOT / "receipts" / f"v2-{job['key']}.{s}.json").exists()
+               for s in ("attempt", "ack"))
+
+
+def can_switch_to_web(receipt):
+    if receipt.get("pid") or receipt.get("humanVerified") or receipt.get("platformCode") == 0:
+        return False
+    if receipt.get("state") in ("blocked", "rejected"):
+        return (receipt.get("platformCode") == 5 or receipt.get("need_vcode") is True
+                or receipt.get("reason") == "captcha")
+    return (receipt.get("state") == "blocked_before_send"
+            and receipt.get("dispatchStarted") is False
+            and receipt.get("replyPhase") == "connect"
+            and receipt.get("reason") in ("ConnectTimeout", "ConnectError", "PoolTimeout"))
+
+
+def target_unchanged(cfg, job, account):
+    if job.get("actor") != account.get("actor") or not account.get("profile"):
+        return False
+    if job.get("parent"):
+        check = dict(job)
+        nested_snapshot(cfg, check)
+        return (all(check.get(k) == job.get(k) for k in ("actor", "childActor", "childText", "childName"))
+                and set(check["prior"]) == set(job["prior"]))
+    rows = read(cfg, "tieba_latest_floors", tid=job["tid"])
+    return set(job["prior"]) == {row["pid"] for row in rows}
+
+
+def run_reply_fallback(db, cfg, job, account, day):
+    limit, delays = web_fallback_policy(cfg)
+    for index in range(limit):
+        if index:
+            time.sleep(delays[min(index - 1, len(delays) - 1)])
+        if not active() or not WRITES_ACTIVE.exists() or datetime.now(ZONE).date().isoformat() != day:
+            return {"state": "blocked_before_click", "reason": "task_inactive"}
+        if reply_checkpoint(job):
+            return {"state": "unknown", "reason": "existing_receipt"}
+        try:
+            if not target_unchanged(cfg, job, account):
+                return {"state": "unknown", "reason": "snapshot_changed"}
+        except (ValueError, OSError, KeyError, subprocess.SubprocessError):
+            return {"state": "unknown", "reason": "snapshot_unavailable"}
+        job["webAttempts"] = index + 1
+        set_job(db, job, day, "attempted")
+        try:
+            result = browser(job, "publish", account)
+        except (ValueError, OSError, subprocess.SubprocessError):
+            # No reliable dispatch indication. Preserve the claim for readback.
+            return {"state": "unknown", "reason": "browser_result_missing"}
+        legacy.log(stage="reply_web_attempt", key=job["key"], via="cdp", attempt=index + 1,
+                   state=result.get("state"), verification=bool(result.get("verification")))
+        if result.get("state") != "blocked_before_click":
+            return result
+        if (result.get("dispatchStarted") is not False or reply_checkpoint(job)
+                or result.get("pid") or result.get("browserAck")):
+            return {**result, "state": "unknown"}
+        if (result.get("verification") or result.get("need_vcode") or result.get("platformCode") is not None
+                or result.get("reason") != "browser_operation_failed"):
+            return result
+    return result
+
+
 def execute(db, cfg, job, day, dry=False):
     if not cfg.get("_write_enabled", True):
         raise ValueError("当前贴吧的写入已关闭")
@@ -897,13 +979,23 @@ def execute(db, cfg, job, day, dry=False):
     if prepared:
         channel = "cdp"
     job["via"] = channel
+    allow_web = (channel == "app_api" and cfg.get("cdp_enabled")
+                 and cfg.get("reply_web_fallback", True) and account.get("profile")
+                 and job.get("kind") in ("ordinary", "followup", "water")
+                 and not job.get("sdk_only") and not job.get("manual_verify_only"))
     window = {}
     try:
         set_job(db, job, day, "attempted")
         browser_job = {**job, "attachment": prepared[1]} if prepared else job
         with _reply_stage("transport_worker", job, via=channel):
-            receipt = cdp(browser_job, "publish") if channel == "cdp" else app_reply(cfg, account, job, "send", window=window)
-        receipt.pop('_webProfile',None)
+            receipt = cdp(browser_job, "publish") if channel == "cdp" else app_reply(cfg, account, job, "send", window=None if allow_web else window)
+        profile = receipt.pop('_webProfile', None)
+        if allow_web and can_switch_to_web(receipt) and (not profile or profile == account["profile"]):
+            job["appReceipt"] = receipt
+            job["webFallback"] = True
+            channel = job["via"] = "cdp"
+            set_job(db, job, day, "attempted")
+            receipt = run_reply_fallback(db, cfg, job, account, day)
         if window and window.get('pending'):
             from portable import manual_resume
             job['manualUntil']=window['pending']['session']['until']
@@ -2032,7 +2124,7 @@ def notification_reply_history(db, cfg, tid, parent, visible_rows=()):
     return history
 
 
-def respond_to_notification(db, cfg, day, tid, parent, event, former_reply="", visible_rows=(), *, sources=("scan",)):
+def respond_to_notification(db, cfg, day, tid, parent, event, former_reply="", visible_rows=(), *, sources=("scan",), account_actor=None):
     key = "followup-" + event["pid"]
     mention = "mention" in sources
     if not notification_pending(db, event["pid"], mention):
@@ -2058,6 +2150,18 @@ def respond_to_notification(db, cfg, day, tid, parent, event, former_reply="", v
             set_job(db, job, day, "skipped")
             return False
     model_cfg = feature_config(cfg, "notice")
+    # Trust only the authenticated SDK identity and the actual thread author.
+    own_topic = (not mention and "reply" in sources and parent == event["pid"]
+                 and bool(account_actor) and str(account_actor) != "0"
+                 and context.get("author_id") == str(account_actor)
+                 and context.get("tid") == tid)
+    if own_topic:
+        job["own_topic_comment"] = True
+        model_cfg["_own_topic_comment"] = True
+        preference = (cfg.get("forum_own_topic_prompt") or cfg.get("own_topic_prompt") or "").strip()
+        if preference:
+            for field in ("decision_prompt", "review_prompt", "draft_prompt"):
+                model_cfg[field] = (model_cfg.get(field) or "").strip() + "\n自己主帖下的直接评论：" + preference[:2000]
     if mention:
         model_cfg.update(draft_provider=cfg["mention_draft_provider"] or cfg["global_content_provider"] or cfg["_main_provider"],
                          draft_prompt=cfg["mention_draft_prompt"])
@@ -2156,7 +2260,7 @@ def sdk_followup(db, cfg, state, day):
                 break
         try:
             target = notification_target(db, cfg, item, state["actor"])
-            if target and respond_to_notification(db, cfg, day, item["tid"], *target, sources=item["notice_sources"]):
+            if target and respond_to_notification(db, cfg, day, item["tid"], *target, sources=item["notice_sources"], account_actor=state["actor"]):
                 return
         except (ValueError, OSError, KeyError, subprocess.SubprocessError) as error:
             legacy.log(stage="notification_target_unavailable", pid=item["pid"], reason=str(error))

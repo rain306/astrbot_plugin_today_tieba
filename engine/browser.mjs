@@ -14,12 +14,8 @@ const { key, kind, tid, parent, child, childName, childText, title, body, ownPar
 const isReply = ['ordinary', 'followup', 'water'].includes(kind);
 let replyPhase = 'browser_connect';
 let dispatchStarted = false;
-const webFallback = false;
-let formAttempts = 0;
-let usedMouseFallback = false;
 function report(state, fields = {}) {
   if (isReply) fields = { ...fields, replyPhase, dispatchStarted };
-  if (webFallback) fields = { ...fields, formAttempts, usedMouseFallback };
   console.log('TIEBA_CDP=' + JSON.stringify({ state, ...fields }));
 }
 
@@ -114,9 +110,7 @@ async function openIsolated() {
     await call('Page.enable', {}, sessionId);
     await call('Network.enable', {}, sessionId);
     await call('Page.setWebLifecycleState', { state: 'active' }, sessionId);
-    if (webFallback) {
-      await call('Network.setBlockedURLs', { urls: ['*://*.bdimg.com/forum/pic/*','*://*.bdimg.com/forum/w*','*.woff2','*.mp4'] }, sessionId);
-    } else if (mode !== 'publish' || kind !== 'water') {
+    if (mode !== 'publish' || kind !== 'water') {
       await call('Fetch.enable', { patterns: ['Image', 'Media', 'Font'].map(resourceType => ({ resourceType })) }, sessionId);
     }
   } catch (error) {
@@ -898,8 +892,6 @@ if (typeof forum !== 'string' || !forum.trim() || forum.length > 100 || /[\p{Cc}
       !['ordinary', 'water', 'followup', 'topic'].includes(kind))) ||
     (parent && !id.test(parent)) || (child && (!parent || !id.test(child) || !childName || !childText))) throw Error('invalid browser job');
 
-if (webFallback && (mode !== 'publish' || attachment ||
-    !/^[a-f0-9]{64}$/.test(tiebaJob._webProfile ?? ''))) throw Error('invalid web fallback');
 const file = 'v2-' + key + '.attempt.json';
 let page;
 let reserved = false;
@@ -927,7 +919,12 @@ try {
   if(page && (page.verificationStarted || await page.evalInPage(verificationVisible).catch(()=>false))) {
     if(kind!=='topic') page.keepOpen();
     report(attempted?'unknown':'blocked_before_click',{reason:'captcha',verification:true});
-  } else report(attempted||mode==='readback'?'unknown':'blocked_before_click',{reason:'browser_operation_failed'});
+  } else {
+    const reason = error.message === 'identity mismatch' ? 'account_mismatch'
+      : error.message === 'same reply already visible' ? 'already_visible'
+      : 'browser_operation_failed';
+    report(attempted || mode === 'readback' ? 'unknown' : 'blocked_before_click', { reason });
+  }
 } finally {
   if (page) await page.close();
 }

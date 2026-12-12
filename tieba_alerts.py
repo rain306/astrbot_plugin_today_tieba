@@ -173,6 +173,9 @@ def incidents(root, now, fault=None):
                     row["retry"] = max(row["retry"], number(job.get("verificationAttempts")))
                     if row["retry"]:
                         row["reasons"].append("发帖遇到浏览器验证")
+                    if job.get("webFallback"):
+                        row["reasons"].append("App 接口转网页处理")
+                        row["info"].append(f"网页尝试 {number(job.get('webAttempts'))} 次")
                     if job.get("manualOutcome") == "expired":
                         row["reasons"].append("人工验证已超时")
                     elif job.get("manualUntil"):

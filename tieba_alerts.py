@@ -176,6 +176,10 @@ def incidents(root, now, fault=None):
                     if job.get("webFallback"):
                         row["reasons"].append("App 接口转网页处理")
                         row["info"].append(f"网页尝试 {number(job.get('webAttempts'))} 次")
+                        if job.get("cdpFinalAttempt"):
+                            row["info"].append("CDP 鼠标尝试 1 次")
+                        if job.get("webVerifications"):
+                            row["info"].append(f"浏览器触发验证 {number(job.get('webVerifications'))} 次")
                     if job.get("manualOutcome") == "expired":
                         row["reasons"].append("人工验证已超时")
                     elif job.get("manualUntil"):

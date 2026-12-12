@@ -1812,13 +1812,13 @@
         "type": "bool",
         "description": "文字回复自动回退到网页",
         "default": true,
-        "hint": "启用 CDP 后生效。App 接口明确要求验证或确认未发出请求时，核对目标再切换到网页。网页要求验证时停止，等待人工处理。"
+        "hint": "启用 CDP 后生效。App 接口要求验证或确认连接未建立时转网页。网页提示验证时关闭本次页面，按设定间隔重试。关闭此项也会停用最后一次 CDP 尝试。"
       },
       "reply_web_attempts": {
         "type": "int",
-        "description": "回退后网页最多尝试次数",
+        "description": "网页表单最多尝试次数",
         "default": 3,
-        "hint": "1–5 次，含第一次网页尝试，不计 App 请求。只重试能确认尚未点击发布的临时失败。"
+        "hint": "1–5 次，含首次表单尝试。用完仍遇到验证或点击前的临时故障时，额外尝试 1 次 CDP 鼠标点击。"
       },
       "reply_web_intervals": {
         "type": "list",

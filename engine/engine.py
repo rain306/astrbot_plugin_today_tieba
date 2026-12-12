@@ -663,7 +663,7 @@ def reply_media_matches(job, row):
     receipt = job.get("browserReceipt", {})
     expected = (receipt.get("media") or {}).get("imageUrl")
     if not expected:
-        checkpoint = ROOT / 'receipts' / ("v2-" + job["key"] + ".attempt.json")
+        checkpoint = reply_file(job, "attempt")
         try:
             expected = json.loads(checkpoint.read_text(encoding="utf8")).get("media", {}).get("imageUrl")
         except (OSError, ValueError, TypeError):
@@ -722,7 +722,7 @@ def _readback(cfg, job):
             rows = read(cfg, "tieba_latest_floors", tid=job["tid"])
         previous = job["prior"]
     else:
-        reservation = ROOT / 'receipts' / ("v2-" + job["key"] + ".attempt.json")
+        reservation = reply_file(job, "attempt")
         if not reservation.is_file():
             if job.get("webFallback"):
                 return {"state": "unknown", "reason": "partial_receipt"}
@@ -867,9 +867,14 @@ def web_fallback_policy(cfg):
     return attempts, [bounded(v, 5, 60) for v in delays[:4]]
 
 
+def reply_file(job, kind):
+    slot = job.get("webReceiptAttempt", 1)
+    suffix = f".web-{slot}" if slot > 1 else ""
+    return ROOT / "receipts" / f"v2-{job['key']}{suffix}.{kind}.json"
+
+
 def reply_checkpoint(job):
-    return any((ROOT / "receipts" / f"v2-{job['key']}.{s}.json").exists()
-               for s in ("attempt", "ack"))
+    return any(reply_file(job, kind).exists() for kind in ("attempt", "ack"))
 
 
 def can_switch_to_web(receipt):
@@ -898,34 +903,54 @@ def target_unchanged(cfg, job, account):
 
 def run_reply_fallback(db, cfg, job, account, day):
     limit, delays = web_fallback_policy(cfg)
-    for index in range(limit):
-        if index:
+    after_verification = False
+    # The last attempt uses a browser mouse event, outside the DOM click budget.
+    for index in range(limit + 1):
+        final_click = index == limit
+        if index and not final_click:
             time.sleep(delays[min(index - 1, len(delays) - 1)])
         if not active() or not WRITES_ACTIVE.exists() or datetime.now(ZONE).date().isoformat() != day:
             return {"state": "blocked_before_click", "reason": "task_inactive"}
+        if after_verification:
+            # Keep each attempt's receipt. The browser rechecks the account and target.
+            job["webReceiptAttempt"] = index + 1
         if reply_checkpoint(job):
             return {"state": "unknown", "reason": "existing_receipt"}
         try:
-            if not target_unchanged(cfg, job, account):
+            if not after_verification and not target_unchanged(cfg, job, account):
                 return {"state": "unknown", "reason": "snapshot_changed"}
         except (ValueError, OSError, KeyError, subprocess.SubprocessError):
             return {"state": "unknown", "reason": "snapshot_unavailable"}
-        job["webAttempts"] = index + 1
+        job["via"] = "cdp" if final_click else "web_form"
+        if final_click:
+            job["cdpFinalAttempt"] = True
+        else:
+            job["webAttempts"] = index + 1
         set_job(db, job, day, "attempted")
         try:
             result = browser(job, "publish", account)
         except (ValueError, OSError, subprocess.SubprocessError):
             # No reliable dispatch indication. Preserve the claim for readback.
             return {"state": "unknown", "reason": "browser_result_missing"}
-        legacy.log(stage="reply_web_attempt", key=job["key"], via="cdp", attempt=index + 1,
+        legacy.log(stage="reply_cdp_attempt" if final_click else "reply_web_attempt",
+                   key=job["key"], via=job["via"], attempt=1 if final_click else index + 1,
                    state=result.get("state"), verification=bool(result.get("verification")))
+        after_verification = bool(result.get("verification") or result.get("need_vcode")
+                                  or result.get("reason") == "captcha"
+                                  or result.get("browserAck") == "verification_required")
+        if after_verification:
+            job["webVerifications"] = job.get("webVerifications", 0) + 1
+            job["browserReceipt"] = {**result, "state": "blocked", "verification": True}
+            set_job(db, job, day, "attempted")
+            if final_click:
+                return job["browserReceipt"]
+            continue
         if result.get("state") != "blocked_before_click":
             return result
         if (result.get("dispatchStarted") is not False or reply_checkpoint(job)
                 or result.get("pid") or result.get("browserAck")):
             return {**result, "state": "unknown"}
-        if (result.get("verification") or result.get("need_vcode") or result.get("platformCode") is not None
-                or result.get("reason") != "browser_operation_failed"):
+        if result.get("platformCode") is not None or result.get("reason") != "browser_operation_failed":
             return result
     return result
 
@@ -993,9 +1018,10 @@ def execute(db, cfg, job, day, dry=False):
         if allow_web and can_switch_to_web(receipt) and (not profile or profile == account["profile"]):
             job["appReceipt"] = receipt
             job["webFallback"] = True
-            channel = job["via"] = "cdp"
+            job["via"] = "web_form"
             set_job(db, job, day, "attempted")
             receipt = run_reply_fallback(db, cfg, job, account, day)
+            channel = job["via"]
         if window and window.get('pending'):
             from portable import manual_resume
             job['manualUntil']=window['pending']['session']['until']
@@ -1914,14 +1940,9 @@ def chat_topic(db, cfg, day, request, *, dry=False):
             if proof.get("state") == "verified":
                 receipt = proof
                 break
-            # A dispatch receipt or partial readback means the submission may have succeeded.
-            # Keep both receipts intact. Only failures known to precede the click may retry.
-            if (receipt.get("state") != "blocked_before_click" or proof.get("body_verified")
-                    or any((ROOT / "receipts" / f"v2-{key}.{suffix}.json").exists()
-                           for suffix in ("attempt", "ack"))):
-                receipt = proof
-                break
             if attempt < 2:
+                for suffix in ("attempt", "ack"):
+                    (ROOT / "receipts" / f"v2-{key}.{suffix}.json").unlink(missing_ok=True)
                 time.sleep(2 if attempt == 0 else 5)
         if receipt is None:
             receipt = {"state": "blocked_before_click", "reason": "topic_not_attempted"}

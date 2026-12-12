@@ -12,6 +12,7 @@ const attachmentName = /^\/receipts\/attachment-([a-f0-9]{64})\.(jpe?g|png|gif|w
 const { key, kind, tid, parent, child, childName, childText, title, body, ownParent, section, sectionTab } = tiebaJob;
 
 const isReply = ['ordinary', 'followup', 'water'].includes(kind);
+const autoFallback = isReply && tiebaJob.webFallback === true && mode === 'publish';
 let replyPhase = 'browser_connect';
 let dispatchStarted = false;
 function report(state, fields = {}) {
@@ -187,6 +188,20 @@ async function controlPoint(page, selector, label) {
 }
 
 
+
+async function formClick(page, selector, label) {
+  return await page.evalInPage((selector, label) => {
+    const matches = [...document.querySelectorAll(selector)].filter(element =>
+      element.getClientRects().length &&
+      element.innerText.trim().replace(/\s+/g, ' ') === label &&
+      !element.disabled && !element.classList.contains('button-wrapper-disabled'));
+    if (matches.length !== 1) return 'not_ready';
+    const button = matches[0];
+    if (typeof button.click !== 'function') return 'mouse_required';
+    button.click();
+    return 'submitted';
+  }, selector, label);
+}
 
 async function press(page, xy) {
   await page.call('Input.dispatchMouseEvent', { type: 'mouseMoved', ...xy });
@@ -757,21 +772,30 @@ async function reply(page, file, reserve) {
   const media = attachment ? await attachReplyImage(page, scope, selector, attachment) : null;
   replyPhase = 'browser_preflight';
   if (await page.evalInPage(verificationVisible).catch(() => false)) {
-    page.keepOpen();
+    if (!autoFallback) page.keepOpen();
     return report('blocked_before_click', { reason: 'captcha', verification: true });
   }
   if (!await sameWebUser(page, input.profile)) return report('blocked_before_click',{reason:'account_mismatch'});
-  const button = await controlPoint(page, scope + ' .publish-btn', '发布');
+  const webForm = tiebaJob.via === 'web_form';
+  const button = webForm ? null : await controlPoint(page, scope + ' .publish-btn', '发布');
   if (mode === 'preview') return report('preview_ready', { parent, child, sent: false, ...(media ? { media } : {}) });
   await writeFile(file, JSON.stringify({ before, tid, parent, child, ...(media ? { media } : {}) }), { mode: 0o600, flag: 'wx' });
   reserve();
   await publicationCheckpoint(file,'dispatch_started');
   dispatchStarted=true;
-  await press(page,button);
+  if (webForm) {
+    const clicked = await formClick(page, scope + ' .publish-btn', '发布');
+    if (clicked === 'not_ready' || clicked === 'mouse_required') {
+      const point = await controlPoint(page, scope + ' .publish-btn', '发布');
+      await press(page, point);
+    }
+  } else {
+    await press(page,button);
+  }
   replyPhase = 'browser_response';
   await publicationCheckpoint(file, 'dispatch_returned');
   const ack = await responseAfterClick(page);
-  if(ack.verification) page.keepOpen();
+  if (ack.verification && !autoFallback) page.keepOpen();
   await publicationCheckpoint(file, 'response_observed', ack);
   return report('pending_mcp_readback', { parent, ...ack });
 }
@@ -892,7 +916,9 @@ if (typeof forum !== 'string' || !forum.trim() || forum.length > 100 || /[\p{Cc}
       !['ordinary', 'water', 'followup', 'topic'].includes(kind))) ||
     (parent && !id.test(parent)) || (child && (!parent || !id.test(child) || !childName || !childText))) throw Error('invalid browser job');
 
-const file = 'v2-' + key + '.attempt.json';
+const slot = autoFallback ? (tiebaJob.webReceiptAttempt ?? 1) : 1;
+if (!Number.isInteger(slot) || slot < 1 || slot > 6) throw Error('invalid reply attempt');
+const file = 'v2-' + key + (slot > 1 ? '.web-' + slot : '') + '.attempt.json';
 let page;
 let reserved = false;
 try {
@@ -917,7 +943,7 @@ try {
   const attempted = reserved || (mode !== 'preview' && await readFile(file).then(() => true, () => false));
   if (!page && !isReply) throw error;
   if(page && (page.verificationStarted || await page.evalInPage(verificationVisible).catch(()=>false))) {
-    if(kind!=='topic') page.keepOpen();
+    if (kind !== 'topic' && !autoFallback) page.keepOpen();
     report(attempted?'unknown':'blocked_before_click',{reason:'captcha',verification:true});
   } else {
     const reason = error.message === 'identity mismatch' ? 'account_mismatch'

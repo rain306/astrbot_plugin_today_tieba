@@ -68,4 +68,9 @@ class Dashboard:
         if active and c.get('activity_record_enabled'):timeline.append([c.get('activity_record_time','23:30'),'生成当天记录'])
         timeline.sort()
         rows.append(['图片理解','独立于表情收录 · 每次最多 '+str(c.get('vision_count',2))+' 张','启用' if c.get('vision_enabled') else '关闭',bool(c.get('vision_enabled'))])
-        return dict(status='ok',data=dict(steps=steps,metrics=metrics,partners=partners,rows=rows,timeline=timeline,summary=summary,extra=extra,time=now.strftime('%m-%d %H:%M:%S')))
+        from .tieba_alerts import incidents
+        try:
+            alerts = await asyncio.to_thread(incidents, p.runtime, now, getattr(p.coordinator, "worker_fault", None))
+        except (OSError, sqlite3.Error, ValueError, TypeError, OverflowError):
+            alerts = None
+        return dict(status='ok',data=dict(alerts=alerts,steps=steps,metrics=metrics,partners=partners,rows=rows,timeline=timeline,summary=summary,extra=extra,time=now.strftime('%m-%d %H:%M:%S')))

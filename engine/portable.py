@@ -57,12 +57,12 @@ class legacy:
         return db
     @staticmethod
     def log(**event):
-        safe={k:v for k,v in event.items() if k in ('stage','state','day','key','via','kind','line','code','platformCode','need_vcode','vcode_type','dispatchStarted','replyPhase','sdkCode','errorMessage','elapsed_ms','status','count') and type(v) in (int,str,bool,float)}
+        safe={k:v for k,v in event.items() if k in ('stage','state','day','key','via','kind','attempt','forum','line','code','platformCode','need_vcode','vcode_type','dispatchStarted','replyPhase','sdkCode','errorMessage','elapsed_ms','status','count') and type(v) in (int,str,bool,float)}
         if event.get('stage')=='engine_error':safe['error']=str(event.get('reason'))[:50]
         path=ROOT/'state'/'engine.log'
         if path.exists() and path.stat().st_size>1048576:path.replace(path.with_suffix('.old'))
         with path.open('a',encoding='utf8') as f:f.write(json.dumps(dict(at=int(time.time()),**safe),ensure_ascii=False)+'\n')
-        if event.get('stage') in ('engine_error','scheduled_failure','manual_reply','forum_worker_error','readback','reply_submitted','sdk_sign','account_actions','chat_job','reply_captcha_guard'):rpc('log',safe)
+        if event.get('stage') in ('engine_error','scheduled_failure','manual_reply','forum_worker_error','readback','reply_submitted','sdk_sign','account_actions','chat_job','reply_verification_required'):rpc('log',safe)
     @staticmethod
     def public_id(value):return isinstance(value,str) and bool(re.fullmatch('[1-9][0-9]{5,19}',value))
     @staticmethod
@@ -135,12 +135,12 @@ def node(name,request,timeout=180):
     r=subprocess.run(['node',str(BASE/'engine'/name)],input=json.dumps(packet).encode(),capture_output=True,timeout=timeout,cwd=ROOT/'receipts')
     if r.returncode:raise ValueError('浏览器任务未完成')
     return r.stdout.decode()
-def browser(job,mode,account):
+def browser(job,mode,account,*,claim=None):
     if not account or not account['profile']:raise ValueError('浏览器身份未核对')
     if mode=='publish' and (not WRITES_ACTIVE.exists() or not job.get('forum')):raise ValueError('写入未开启')
-    if mode=='publish' and (ROOT/'state'/'app-api-captcha.json').is_file():
-        if json.loads((ROOT/'state'/'app-api-captcha.json').read_bytes()).get('until',0)>time.time():raise ValueError('请等待账号冷却')
     start=time.monotonic()
+    if claim is not None:
+        claim()
     out=node('browser.mjs',dict(job=job,mode=mode,account=BROWSER.get('browser_account') or account['name'],profile=account['profile']),220)
     for ln in reversed(out.splitlines()):
         if ln.startswith('TIEBA_CDP='):return dict(json.loads(ln.split('=',1)[1]),elapsed_ms=int((time.monotonic()-start)*1000))
@@ -180,6 +180,11 @@ def manual_resume(window,receipt,check,claim):
         legacy.log(stage='manual_reply',state='waiting')
         lines=node('verify-window.mjs',{'url':p['url'],'profile':p['profile']},430)
         msg=json.loads(lines.splitlines()[-1])
+        if msg.get('state')=='expired' or time.time()>=p['session']['until']:
+            window['outcome']='expired'
+            return receipt
+        if msg.get('state')!='passed':
+            window['outcome']="closed"
         if msg.get('state')!='passed' or str((msg.get('data') or {}).get('pass')) not in ('1','True','true'):return receipt
         if time.time()>=p['session']['until'] or not check() or not WRITES_ACTIVE.exists():return receipt
         req=window['req']

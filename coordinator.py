@@ -12,6 +12,7 @@ class Coordinator:
         self.code=Path(__file__).parent/'engine'
         self.task=None
         self.process=None
+        self.worker_fault=None
         self.generation=os.urandom(16).hex()
     def lease(self,live):
         from .membership import save
@@ -123,7 +124,10 @@ class Coordinator:
                     mode='scheduled' if last!=minute else 'chat'
                     last=minute
                     await self.run_child(mode)
+                    if self.worker_fault and not self.worker_fault.get("resolved"):
+                        self.worker_fault["resolved"] = int(time.time())
             except Exception as exc:
+                self.worker_fault = {"at": int(time.time()), "error": type(exc).__name__}
                 logger.warning('贴吧内置任务暂停 (%s)，请检查登录配置及运行日志',type(exc).__name__)
             try:await asyncio.wait_for(self.wake.wait(),15)
             except asyncio.TimeoutError:pass

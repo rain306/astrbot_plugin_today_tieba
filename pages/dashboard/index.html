@@ -31,30 +31,158 @@ strong{font:600 clamp(28px,4vw,42px)/1.2 Consolas,monospace;display:block;letter
 [hidden]{display:none!important}
 @media(max-width:840px){.hero>svg{right:-90px;opacity:.23}.grid{grid-template-columns:1fr}.stamp{gap:9px}}
 @media(max-width:490px){.hero,section{padding:16px}.metrics{justify-content:space-between;gap:5px}small,.sub,.pill{font-size:12px}.line{gap:8px}.hero>svg{right:-165px}.stamp{width:100%;justify-content:space-between}}
+#notice{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 20px}
+.action{--tone:#ff8e93}.warn{--tone:#ffcc80}.pending{--tone:var(--a)}.ok{--tone:var(--bright)}
+#notice button{background:var(--panel);text-align:left;display:flex;justify-content:space-between;align-items:center;gap:6px;padding:12px 14px}
+#notice b{font-size:20px;color:var(--tone);font-variant-numeric:tabular-nums}
+#notice span:before,.signal:before{display:inline-block;content:"";width:7px;height:7px;background:var(--tone);border-radius:50%;margin-right:8px;vertical-align:2px}
+#notice button:hover{border-color:var(--tone)}
+.filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:12px;align-items:end;margin:18px 0}
+.filters label{display:grid;gap:6px;color:var(--soft);font-size:13px}
+select{background:var(--bg);color:var(--text);border:1px solid var(--edge);font:inherit;font-size:14px;min-width:0;width:100%;padding:8px;border-radius:6px;height:40px}
+select:focus-visible,summary:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+#alerts h2{margin:0}.split{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.signal{color:var(--tone);font-size:14px}.signal small{display:block;color:inherit}
+#events details{border-top:1px solid var(--edge);padding:14px 0}
+#events summary{display:grid;align-items:center;gap:12px;grid-template-columns:128px minmax(0,1fr) 128px 16px;list-style:none;cursor:pointer}
+#events summary::-webkit-details-marker{display:none}
+#events summary:after{content:"⌄";color:var(--soft);text-align:center}
+#events details[open] summary:after{transform:rotate(180deg)}
+#events summary:hover b{color:var(--a)}
+#events time{color:var(--soft);font:14px Consolas,monospace}
+#events b{display:block;font-weight:550;overflow-wrap:anywhere}
+#events small{overflow-wrap:anywhere}
+.drawer{padding:12px 16px;margin:10px 0 0 140px;background:var(--bg);color:var(--soft);border-left:2px solid var(--tone);border-radius:3px;overflow-wrap:anywhere;font-size:14px}
+.drawer div+div{margin-top:4px}
+#pager{border-top:1px solid var(--edge);padding-top:16px}#pager button+button{margin-left:8px}
+.empty{text-align:center;color:var(--soft);padding:34px 0}
+#alarmCount{color:#ff8e93;font-weight:600;margin-left:4px}
+@media(max-width:760px){#notice,.filters{grid-template-columns:repeat(2,minmax(0,1fr))}#events summary{grid-template-columns:1fr auto 12px;gap:6px}#events time{grid-column:1/-1;font-size:12px}.drawer{margin-left:0}#notice button{font-size:13px;padding:9px}.signal{font-size:12px}nav{gap:14px;font-size:14px}.filters button{grid-column:1/-1}}
 </style></head>
 <body class="tieba"><main>
 <header><div class="line" style="border:0;padding:0"><svg viewBox="0 0 48 48" class="logo" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M4 24Q22 1 39 21L45 14V34L39 27Q22 47 4 24Z"/><circle cx="16" cy="22" r="2.5" fill="currentColor"/><path d="M22 15Q30 24 22 33M31 19L35 24 31 29"/></svg><h1>今日贴吧</h1></div><div class="stamp"><span id="time"></span><button id="refresh">刷新状态</button></div></header>
-<nav><button aria-pressed="true" data-view="run">运行概览</button><button aria-pressed="false" data-view="links">功能联动</button></nav>
+<nav><button aria-pressed="true" data-view="run">运行概览</button><button aria-pressed="false" data-view="alerts">运行告警<span id="alarmCount"></span></button><button aria-pressed="false" data-view="links">功能联动</button></nav>
 <div role="status" id="status">正在获取插件状态 …</div>
 <div id="run" hidden>
 <section class="hero">
 <svg viewBox="0 0 340 245" fill="none" aria-hidden="true"><g stroke="currentColor" opacity=".48"><circle cx="182" cy="122" r="105" stroke-dasharray="2 7"/><circle cx="182" cy="122" r="88"/><circle cx="182" cy="122" r="64" stroke-dasharray="20 5 3 5"/><circle cx="182" cy="122" r="35"/><path d="M36 122H332M182 5V240M98 38L267 207M98 207L267 38"/></g><path d="M67 163L134 144L182 122L224 63L286 94" stroke="currentColor" stroke-width="2"/><g fill="currentColor"><circle cx="134" cy="144" r="4"/><circle cx="182" cy="122" r="7"/><circle cx="224" cy="63" r="4"/><circle cx="286" cy="94" r="4"/></g></svg>
 <div class="state" id="headline"></div><div class="metrics" id="stats"></div><div class="sub" id="extra"></div></section>
+<div class="split" style="margin-bottom:10px"><h2 style="margin:0">今日告警</h2><span class="sub">含签到和水楼</span></div><div id="notice"></div>
 <div class="grid"><section><h2>刷帖范围</h2><div id="rows"></div></section><section><h2 id="right">今日计划</h2><div id="plan"></div></section></div>
 </div>
+<section id="alerts" hidden>
+<div class="split"><h2>运行告警</h2><span class="sub">北京时间 · 近 7 天 · 每 30 秒刷新</span></div>
+<div class="filters">
+<label>日期<select id="dateFilter"></select></label>
+<label>贴吧<select id="forumFilter"></select></label>
+<label>任务<select id="taskFilter"></select></label>
+<label>状态<select id="levelFilter"></select></label>
+<button id="reset">重置筛选</button>
+</div>
+<p class="sub" id="result" aria-live="polite"></p>
+<div id="events"></div>
+<div id="pager" class="split"><span class="sub" id="pageNo"></span><div><button id="prev">上一页</button><button id="next">下一页</button></div></div>
+</section>
 <section id="links" hidden><h2>伴随插件</h2><p class="sub">按当前开关和可用接口显示。更改配置或重载插件后，点刷新状态重新检查。</p><div id="partners"></div></section>
 </main>
 <script>
 const $=id=>document.getElementById(id),api=window.AstrBotPluginView||window.AstrBotPluginPage;
 let current='run',ready=false;
 function elem(name,text,cls){const t=document.createElement(name);t.textContent=text||'';t.className=cls||'';return t}
-function show(next){current=next;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(next===b.dataset.view)));for(const id of ['run','links'])$(id).hidden=!ready||id!==next}
+function show(next){current=next;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(next===b.dataset.view)));for(const id of ['run','alerts','links'])$(id).hidden=!ready||id!==next}
 function row(name,sub,flag,on,ver){
  const el=elem('div','','line'),left=elem('div');left.append(elem('b',name));
  if(ver)left.append(elem('span',ver,'version'));if(sub)left.append(elem('small',sub));
  el.append(left,elem('span',flag,on?'pill on':'pill'));return el
 }
+const levels={action:'需要处理',warn:'运行异常',pending:'处理中',ok:'已恢复'};
+const fields=['date','forum','task','level'];
+let alerts=null, page=0, offset=0;
+const pageSize=12;
+function choices(field,any,entries){
+ const box=$(field+'Filter'), before=box.value;
+ box.replaceChildren(new Option(any,''),...entries.map(([k,v])=>new Option(v,k)));
+ if([...box.options].some(o=>o.value===before)) box.value=before;
+}
+function resetFilters(){
+ for(const f of fields) $(f+'Filter').value='';
+ page=0;
+}
+function renderAlerts(data){
+ alerts=data;
+ $('notice').replaceChildren();$('alarmCount').textContent='';
+ if(!data){
+  $('notice').append(elem('span','暂时无法读取告警','sub'));listAlerts();return;
+ }
+ offset=data.now-Date.now()/1000;
+ const dates=[];
+ for(let n=0;n<7;n++){
+  const d=new Date(Date.parse(data.today+'T00:00:00Z')-86400000*n).toISOString().slice(0,10);
+  dates.push([d,n?d:'今天 · '+d]);
+ }
+ choices('date','近 7 天',dates);
+ for(const f of ['forum','task']){
+  const values=[...new Set(data.items.map(x=>x[f]))].sort();
+  choices(f,f==='forum'?'全部贴吧':'全部任务',values.map(x=>[x,x]));
+ }
+ choices('level','全部状态',Object.entries(levels));
+ for(const [key,label] of Object.entries(levels)){
+  const count=data.items.filter(x=>x.level===key&&x.time.startsWith(data.today)).length;
+  const btn=elem('button','',key);
+  btn.append(elem('span',label),elem('b',String(count)));
+  btn.setAttribute('aria-label','查看今天'+label+'的 '+count+' 条记录');
+  btn.onclick=()=>{resetFilters();$('dateFilter').value=data.today;$('levelFilter').value=key;listAlerts();show('alerts')};
+  $('notice').append(btn);
+ }
+ const active=data.items.filter(x=>x.level==='action').length;
+ $('alarmCount').textContent=active?String(active):'';
+ listAlerts();
+}
+function countdown(){
+ for(const el of document.querySelectorAll('[data-until]')){
+  const seconds=Math.ceil(Number(el.dataset.until)-Date.now()/1000-offset);
+  el.textContent=seconds>0?'剩余 '+Math.floor(seconds/60)+' 分 '+seconds%60+' 秒':'等待状态刷新';
+ }
+}
+function listAlerts(){
+ const area=$('events'), expanded=new Set([...area.querySelectorAll('details[open]')].map(el=>el.dataset.row));
+ area.replaceChildren();$('pager').hidden=true;$('result').textContent='';
+ if(!alerts){area.append(elem('div','告警暂不可用，请刷新或检查插件状态。','empty'));return}
+ const filtered=alerts.items.filter(x=>fields.every(f=>{
+  const value=$(f+'Filter').value;
+  return !value||(f==='date'?x.time.startsWith(value):x[f]===value);
+ }));
+ const pages=Math.ceil(filtered.length/pageSize);
+ page=Math.max(0,Math.min(page,pages-1));
+ $('result').textContent='共 '+filtered.length+' 条 · 含签到和水楼 · 展开查看详情';
+ if(!filtered.length){area.append(elem('p','当前条件下没有告警。','empty'));return}
+ for(const item of filtered.slice(page*pageSize,(page+1)*pageSize)){
+  const card=elem('details','',item.level),summary=elem('summary'),desc=elem('div'),state=elem('span',item.label,'signal');
+  card.dataset.row=JSON.stringify([item.time,item.task,item.forum,item.reason]);
+  card.open=expanded.has(card.dataset.row);
+  const stamp=elem('time',item.time.slice(5)); stamp.dateTime=item.time.replace(' ','T')+'+08:00';
+  desc.append(elem('b',item.reason),elem('small',item.forum+' · '+item.task));
+  if(item.deadline){const d=elem('small');d.dataset.until=item.deadline;state.append(d)}
+  summary.append(stamp,desc,state);
+  const drawer=elem('div','','drawer');
+  drawer.append(elem('div',item.time+' · '+levels[item.level]+' · '+item.label));
+  for(const line of item.details)drawer.append(elem('div',line));
+  if(item.level==='action')drawer.append(elem('div','请在对应账号的浏览器窗口完成验证。'));
+  card.append(summary,drawer);area.append(card);
+ }
+ $('pager').hidden=pages<2;$('pageNo').textContent='第 '+(page+1)+' / '+pages+' 页';
+ $('prev').disabled=page===0;$('next').disabled=page+1>=pages;countdown();
+}
+for(const f of fields)$(f+'Filter').onchange=()=>{page=0;listAlerts()};
+$('reset').onclick=()=>{resetFilters();listAlerts()};
+$('prev').onclick=()=>{page--;listAlerts()};
+$('next').onclick=()=>{page++;listAlerts()};
+setInterval(countdown,1000);
+setInterval(()=>{if(!document.hidden)load()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+
 function render(r){
+ renderAlerts(r.alerts);
  $('headline').textContent=r.summary;$('extra').textContent=r.extra;$('time').textContent='北京时间 '+r.time;
  $('stats').replaceChildren(...r.metrics.map(([k,v])=>{const item=elem('div');item.append(elem('strong',String(v)),elem('small',k));return item}));
  $('rows').replaceChildren(...r.rows.map(a=>row(...a)));if(!r.rows.length)$('rows').append(elem('p','到插件配置中添加贴吧。','sub'));
@@ -68,6 +196,7 @@ function render(r){
  ready=true;show(current)
 }
 async function load(){
+ if($('refresh').disabled)return;
  $('refresh').disabled=true;
  try{await api.ready();const raw=await api.apiGet('overview',{}),body=raw.data?.status?raw.data:raw;
  if(body.status==='error')throw Error();render(body.data||body);$('status').textContent=''}
@@ -76,3 +205,4 @@ async function load(){
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.view));$('refresh').onclick=load;load()
 </script></body></html>
+

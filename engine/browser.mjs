@@ -925,7 +925,8 @@ try {
   const attempted = reserved || (mode !== 'preview' && await readFile(file).then(() => true, () => false));
   if (!page && !isReply) throw error;
   if(page && (page.verificationStarted || await page.evalInPage(verificationVisible).catch(()=>false))) {
-    page.keepOpen();report(attempted?'unknown':'blocked_before_click',{reason:'captcha',verification:true});
+    if(kind!=='topic') page.keepOpen();
+    report(attempted?'unknown':'blocked_before_click',{reason:'captcha',verification:true});
   } else report(attempted||mode==='readback'?'unknown':'blocked_before_click',{reason:'browser_operation_failed'});
 } finally {
   if (page) await page.close();

@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import logging
 import os
 import re
 import tempfile
@@ -11,6 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
 import aiohttp
+from astrbot.api import logger
 from astrbot.api.message_components import Image
 
 from importlib import import_module
@@ -21,8 +21,6 @@ def adapter(context):
     if plugin is None or not getattr(slot,"activated",False) or not hasattr(plugin,"auto_collect_manager"):
         return None
     return BrowseMemeBridge(plugin)
-
-LOGGER = logging.getLogger(__name__)
 
 TIEBA_HOSTS = {"tiebapic.baidu.com", "imgsa.baidu.com", "imgsrc.baidu.com",
                "tbimg.baidu.com", "gss0.baidu.com"}
@@ -121,7 +119,7 @@ class BrowseMemeBridge:
         except (ValueError, TimeoutError, asyncio.TimeoutError, OSError):
             pass
         except Exception:
-            LOGGER.exception("Browse meme request failed")
+            logger.exception("Browse meme request failed")
         finally:
             writer.close()
             self.tasks.discard(task)
@@ -266,7 +264,7 @@ class Integration:
             try:
                 await self.update()
             except Exception as exc:
-                LOGGER.warning('表情联动暂不可用 %s',type(exc).__name__)
+                logger.warning('表情联动暂不可用 %s',type(exc).__name__)
                 await asyncio.sleep(45)
             await asyncio.sleep(4)
     async def close(self):

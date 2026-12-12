@@ -1,0 +1,71 @@
+"""Read-only operational view. No account secrets, message bodies or group IDs."""
+import asyncio, json, sqlite3
+from datetime import datetime,timedelta,timezone
+from pathlib import Path
+from contextlib import closing
+
+class Dashboard:
+    def __init__(self,plugin,name):
+        self.p=plugin
+        self.closed=False
+        self.learning=name.endswith('_learning')
+        if hasattr(plugin.context,'register_web_api'):
+            plugin.context.register_web_api('/'+name+'/overview',self.overview,['GET'],'任务概览与联动状态')
+    async def overview(self):
+        if self.closed:return dict(status='error',message='插件已停用')
+        now=datetime.now(timezone(timedelta(hours=8)))
+        p=self.p
+        c=p.config
+        host=getattr(p.context,'host',p.context) if self.learning else p.context
+        partners=[]
+        def slot(name):
+            try:return host.get_registered_star(name if name=='meme_manager' else 'astrbot_plugin_'+name)
+            except Exception:return None
+        def add(name,label,enabled,probe,role,alt):
+            m=slot(name)
+            obj=getattr(m,'star_cls',None)
+            alive=bool(obj and getattr(m,'activated',False))
+            good=False
+            if alive and enabled:
+                try:good=bool(probe(obj))
+                except Exception:pass
+            status=('未安装' if m is None else '未启用' if not alive else '联动关闭' if not enabled else '接口就绪' if good else '暂不可用')
+            partners.append([label,status,role if good else alt,str(getattr(m,'version','') or '')[:25],good])
+        def gcp(o):return callable(getattr(o,'on_llm_request',None))
+        rows=[];metrics=[];timeline=[];steps=[]
+        add('today_learning','今日多平台学习',c.get('use_shared_learning',True),lambda o:callable(getattr(o,'public_context',None)) and callable(getattr(o,'record_public_activity',None)),'同人格公开语料与已确认的活动','使用当前默认人格与帖子上下文')
+        add('meme_manager','表情包管理器',c.get('browse_meme_enabled') or c.get('reply_meme_enabled'),lambda o:getattr(getattr(p,'media',None),'current',None),'按语境匹配并复用收录规则','使用文字回复')
+        add('group_chat_plus','Group Chat Plus',c.get('chat_jobs_enabled',True),gcp,'沿用当前对话可用的工具集','通过 AstrBot 管理员会话使用工具')
+        day=now.date().isoformat()
+        def totals():
+            db=p.runtime/'state'/'replies.sqlite3'
+            if not db.is_file():return [0,0,0]
+            with closing(sqlite3.connect(db.resolve().as_uri()+'?mode=ro',uri=True,timeout=1)) as con:
+                return [int(n or 0) for n in con.execute("select sum(status='verified'),sum(status in ('attempted','unconfirmed','awaiting_verification')),sum(status in ('rejected','skipped','blocked_before_click','blocked')) from jobs_v2 where day=? and kind not in ('sign','water')",(day,)).fetchone()]
+        try:values=await asyncio.to_thread(totals)
+        except sqlite3.Error:values=['—']*3
+        metrics=list(zip(['已确认互动','待核对','跳过与拦截'],values))
+        enabled=bool(c.get('enabled',True))
+        active=bool(enabled and p.coordinator and p.coordinator.task and not p.coordinator.task.done())
+        summary='账号任务已启用' if active else '阅读与拟稿' if enabled else '调度已关闭'
+        extra='今日统计不含签到和水楼。另有 '+str(len(c.get('sign_only_forums',[])))+' 个仅签到贴吧。'
+        home=str(c.get('write_forum','')).removesuffix('吧')
+        scopes={home:(c,active)} if home else {}
+        for entry in c.get('forum_profiles',[]):
+            name=str(entry.get('forum','')).removesuffix('吧')
+            if not entry.get('profile_enabled',True):
+                scopes.pop(name,None);continue
+            settings=dict(c)
+            for v in entry.values():
+                if isinstance(v,dict):settings.update(v)
+            scopes[name]=(settings,active and entry.get('profile_write_enabled'))
+        for name,(v,w) in scopes.items():
+            topics=w and c.get('cdp_enabled') and v.get('topic_enabled') and v.get('topic_auto_enabled')
+            rows.append([name+'吧',' · '.join(label for key,label in [('top_level_enabled','回帖'),('nested_enabled','楼中楼'),('like_enabled','点赞')] if w and v.get(key) and (key!='like_enabled' or c.get('cdp_enabled'))) or '无自动回复','允许互动' if w else '只读',bool(w)])
+            for title,on,slots in [('浏览',enabled and v.get('read_enabled'),v.get('browse_times',[])),('自主发帖',topics,v.get('topic_times',[])),('签到',w and v.get('sign_enabled'),[v.get('sign_time')]),('水楼',w and v.get('water_enabled'),[v.get('water_time')])]:
+                if on:timeline.extend([[str(t),name+'吧 · '+title] for t in slots if t])
+            if w and v.get('followup_enabled'):rows.append(['通知跟进',name+'吧 · 回复和 @','每 '+str(v.get('followup_minutes'))+' 分钟',True])
+        if active and c.get('activity_record_enabled'):timeline.append([c.get('activity_record_time','23:30'),'生成当天记录'])
+        timeline.sort()
+        rows.append(['图片理解','独立于表情收录 · 每次最多 '+str(c.get('vision_count',2))+' 张','启用' if c.get('vision_enabled') else '关闭',bool(c.get('vision_enabled'))])
+        return dict(status='ok',data=dict(steps=steps,metrics=metrics,partners=partners,rows=rows,timeline=timeline,summary=summary,extra=extra,time=now.strftime('%m-%d %H:%M:%S')))

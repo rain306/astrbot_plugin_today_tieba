@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env*
+*.log
+*.sqlite*
+*.db*
+*.pem
+*.zip
+account.json
+images.json
+zhihu_access_secret
+*_config.json

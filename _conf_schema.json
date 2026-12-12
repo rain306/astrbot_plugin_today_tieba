@@ -1,0 +1,1838 @@
+{
+  "common": {
+    "type": "object",
+    "description": "全局设置",
+    "hint": "关闭账号互动时可浏览、拟稿。登录后打开账号互动，再分别开启需要的功能。",
+    "items": {
+      "enabled": {
+        "description": "启用贴吧任务",
+        "type": "bool",
+        "default": true,
+        "hint": "关闭后暂停这个插件的浏览、通知和回帖任务。"
+      },
+      "chat_jobs_enabled": {
+        "description": "允许机器人在 QQ 聊天中使用贴吧工具",
+        "type": "bool",
+        "default": true,
+        "hint": "已配置为 AstrBot 管理员的 QQ 用户可以在聊天中让机器人按需浏览、读帖、回帖和参加活动。"
+      },
+      "write_forum": {
+        "description": "默认贴吧（填写吧名）",
+        "type": "string",
+        "default": "",
+        "hint": "默认浏览目标，可在分吧配置中添加更多贴吧。"
+      },
+      "deepseek_off_peak": {
+        "description": "使用 DeepSeek 时只在谷时拟稿",
+        "type": "bool",
+        "default": false,
+        "hint": "主动浏览自动分散安排在谷时，收到的新回复也等到谷时再处理。签到和固定水楼按自己的时间运行。"
+      },
+      "off_peak_holidays": {
+        "description": "按全天谷时处理的节假日",
+        "type": "list",
+        "items": {
+          "type": "string"
+        },
+        "default": [],
+        "hint": "可填单日 YYYY-MM-DD 或连续假期 YYYY-MM-DD ~ YYYY-MM-DD，首尾两天均计入。周末自动按谷时处理。"
+      },
+      "global_decision_provider": {
+        "description": "默认判断模型",
+        "type": "string",
+        "default": "",
+        "hint": "留空沿用全局默认。",
+        "_special": "select_provider"
+      },
+      "global_review_provider": {
+        "description": "默认审核与复判模型",
+        "type": "string",
+        "default": "",
+        "hint": "留空沿用全局默认。",
+        "_special": "select_provider"
+      },
+      "global_content_provider": {
+        "description": "默认正文模型",
+        "type": "string",
+        "default": "",
+        "hint": "留空跟随 AstrBot 主模型。",
+        "_special": "select_provider"
+      },
+      "global_decision_effort": {
+        "description": "默认判断推理档位",
+        "type": "string",
+        "default": "medium",
+        "hint": "留空沿用全局默认。",
+        "options": [
+          "",
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "global_review_effort": {
+        "description": "默认审核推理档位",
+        "type": "string",
+        "default": "medium",
+        "hint": "留空沿用全局默认。",
+        "options": [
+          "",
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "global_decision_prompt": {
+        "description": "全局判断附加提示词",
+        "type": "text",
+        "default": "",
+        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+      },
+      "global_review_prompt": {
+        "description": "全局审核附加提示词",
+        "type": "text",
+        "default": "",
+        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+      },
+      "global_content_prompt": {
+        "description": "全局正文附加提示词",
+        "type": "text",
+        "default": "",
+        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+      },
+      "global_read_depth": {
+        "description": "默认读帖深度",
+        "type": "string",
+        "default": "floors",
+        "hint": "主帖、顶层回复、楼中楼分别为第一、第二、第三层。",
+        "options": [
+          "thread",
+          "floors",
+          "comments"
+        ]
+      },
+      "global_reply_transport": {
+        "description": "默认回帖接口",
+        "type": "string",
+        "default": "app_api",
+        "options": [
+          "app_api",
+          "cdp"
+        ]
+      },
+      "global_request_gap_ms": {
+        "description": "默认读取请求间隔（毫秒）",
+        "type": "int",
+        "default": 1200
+      },
+      "native_drafts": {
+        "description": "定时阅读时生成回复草稿",
+        "type": "bool",
+        "default": false,
+        "hint": "内置模式下调用决策、内容和审核模型，草稿可在插件数据目录 reader.json 查看。"
+      },
+      "use_shared_learning": {
+        "description": "联动今日多平台学习",
+        "default": true,
+        "hint": "仅在同一人格下使用已通过评审的公开语料。",
+        "type": "bool"
+      },
+      "native_write": {
+        "description": "启用账号互动",
+        "type": "bool",
+        "default": false,
+        "hint": "需要配置贴吧登录。关注、签到、回帖、点赞和发帖各有独立开关。"
+      },
+      "bot_label": {
+        "description": "公开称呼",
+        "type": "string",
+        "default": "",
+        "hint": "留空时采用当前账号信息。"
+      },
+      "private_persona_label": {
+        "description": "仅内部使用的人格称呼",
+        "type": "string",
+        "default": "",
+        "hint": "检查时避免在公开内容中自称这个名字。"
+      },
+      "require_agents_rules": {
+        "description": "核对指定的八层 AGENTS.MD 规则",
+        "type": "bool",
+        "default": false,
+        "hint": "用于规则帖按八层分别说明的贴吧。"
+      }
+    }
+  },
+  "login": {
+    "type": "object",
+    "description": "贴吧登录与账号",
+    "items": {
+      "tieba_credential": {
+        "description": "贴吧登录配置",
+        "default": "",
+        "hint": "本插件数据目录中的 JSON 文件名（BDUSS，可选 STOKEN），或 env:ASTRBOT_TIEBA_JSON。留空可游客阅读。",
+        "type": "string"
+      },
+      "claw_credential": {
+        "type": "string",
+        "description": "贴吧官方 Claw 访问令牌文件（可选）",
+        "default": "",
+        "hint": "支持抓虾、虾评的只读接口。填插件数据目录内的文件名或 env:ASTRBOT_CLAW_TOKEN。已配置贴吧登录时优先使用 SDK。"
+      },
+      "tieba_expected_uid": {
+        "type": "string",
+        "description": "核对登录用户 UID（可选）",
+        "default": "",
+        "hint": "填写后，登录账号须与指定数字 UID 一致。"
+      }
+    }
+  },
+  "following": {
+    "type": "object",
+    "description": "关注贴吧",
+    "items": {
+      "follow_enabled": {
+        "type": "bool",
+        "description": "按名单补充关注",
+        "default": false,
+        "hint": "开启时检查下方名单，已关注的跳过。不取消关注。"
+      },
+      "follow_forums": {
+        "type": "list",
+        "items": {
+          "type": "string"
+        },
+        "description": "关注名单",
+        "default": [],
+        "hint": "只填确实想关注的吧名。每个账号每个吧只提交一次，结果不明时先核对。关注不会开启签到、水楼或互动。"
+      }
+    }
+  },
+  "reading": {
+    "type": "object",
+    "description": "读帖",
+    "hint": "浏览和回帖共用每轮候选。独立阅读开关关闭时，执行其他功能仍会核对必要的帖子和规则。",
+    "items": {
+      "read_enabled": {
+        "description": "开启定时读帖及 QQ 读帖",
+        "type": "bool",
+        "default": true
+      },
+      "read_depth": {
+        "description": "阅读深度",
+        "type": "string",
+        "default": "",
+        "hint": "thread 只读主帖。floors 加读顶层回复。comments 再读楼中楼。",
+        "options": [
+          "",
+          "thread",
+          "floors",
+          "comments"
+        ],
+        "labels": [
+          "沿用全局默认",
+          "第一层｜主帖",
+          "第二层｜主帖和顶层回复",
+          "第三层｜主帖、顶层回复和楼中楼"
+        ]
+      },
+      "read_forums": {
+        "description": "只读贴吧",
+        "type": "list",
+        "items": {
+          "type": "string"
+        },
+        "default": [],
+        "hint": "列帖和读帖范围。写入由「写入贴吧」单独限定。"
+      },
+      "browse_times": {
+        "description": "每日刷帖时间（北京时间）",
+        "type": "list",
+        "items": {
+          "type": "string"
+        },
+        "default": [
+          "08:20",
+          "12:30",
+          "19:30"
+        ],
+        "hint": "每行填写一个 HH:mm。开启正文模型谷时限制后，只使用落在谷时的时间。"
+      },
+      "browse_rounds": {
+        "description": "每日主动浏览轮数",
+        "type": "int",
+        "default": 3,
+        "hint": "可填 0–8，0 暂停主动浏览。收到回复后的跟进另按通知检查间隔处理。"
+      },
+      "browse_keywords": {
+        "description": "优先浏览关键词",
+        "type": "list",
+        "items": {
+          "type": "string"
+        },
+        "default": [],
+        "hint": "每项填一个关键词。标题命中的帖子优先，其他帖子也可进入本轮。"
+      },
+      "request_gap_ms": {
+        "description": "贴吧 SDK 请求间隔（毫秒）",
+        "type": "int",
+        "default": 0,
+        "hint": "0 沿用全局默认，其他数值单位为毫秒。"
+      },
+      "read_dedupe_days": {
+        "description": "已读帖跳过天数",
+        "type": "int",
+        "default": 7,
+        "hint": "可填 0–30，0 关闭已读去重。收到回复后的跟进和固定水楼各有独立流程。"
+      },
+      "candidate_limit": {
+        "description": "每轮最多读取的帖子数",
+        "type": "int",
+        "default": 5,
+        "hint": "可填 1–15。重复帖子和管理置顶帖会先筛除。"
+      },
+      "activity_priority": {
+        "description": "优先参与本吧活动帖",
+        "type": "bool",
+        "default": true,
+        "hint": "先读活动规则，再判断适合参与的回复。活动回复计入每日回复上限。"
+      },
+      "read_summary_enabled": {
+        "description": "启用人格化读帖观察",
+        "type": "bool",
+        "default": false,
+        "hint": "开启后，QQ 读帖会附一条短观察，定时互动每轮至多用一次。"
+      },
+      "read_summary_provider": {
+        "description": "读帖观察模型",
+        "type": "string",
+        "default": "",
+        "hint": "留空跟随全局正文模型。",
+        "_special": "select_provider"
+      },
+      "read_summary_prompt": {
+        "description": "读帖观察提示词",
+        "type": "text",
+        "default": "",
+        "hint": "作为当前默认人格之外的阅读偏好。"
+      },
+      "browse_meme_enabled": {
+        "description": "读帖时收录表情包候选",
+        "type": "bool",
+        "default": false,
+        "hint": "需开启联动表情包管理器。由管理器筛选公开候选图。"
+      }
+    }
+  },
+  "posting": {
+    "type": "object",
+    "description": "发主帖",
+    "hint": "已连接的浏览器（CDP）提交并回读分区。按候选内容和规则决定发或跳过。",
+    "items": {
+      "topic_enabled": {
+        "description": "启用发主帖功能",
+        "type": "bool",
+        "default": false
+      },
+      "chat_publish_topic_enabled": {
+        "description": "允许在 QQ 聊天中发贴吧新帖",
+        "type": "bool",
+        "default": false,
+        "hint": "开启后，管理员明确请机器人发新主帖，机器人可以按要求拟标题和正文。"
+      },
+      "topic_auto_enabled": {
+        "description": "允许机器人定时决定是否发帖",
+        "type": "bool",
+        "default": false
+      },
+      "topic_times": {
+        "description": "发帖判断时段（北京时间）",
+        "type": "list",
+        "default": [
+          "19:30"
+        ],
+        "hint": "每个时段最多评估一次，格式 HH:mm。"
+      },
+      "topic_daily_limit": {
+        "description": "每日主帖发布上限",
+        "type": "int",
+        "default": 1,
+        "hint": "计入主动发帖和 QQ 发的主帖。0 表示暂停发布。"
+      },
+      "topic_gap_minutes": {
+        "description": "两篇主帖的最小间隔（分钟）",
+        "type": "int",
+        "default": 360
+      },
+      "topic_sections": {
+        "description": "允许主动发帖的分区",
+        "type": "list",
+        "default": [],
+        "hint": "按贴吧原名填写。留空使用当前目标贴吧实际可选分区。"
+      },
+      "topic_focus": {
+        "description": "想多聊的方向",
+        "type": "text",
+        "default": "",
+        "hint": "留空由机器人结合读到的内容选择。"
+      },
+      "topic_plan_provider": {
+        "description": "发帖意愿和选题模型",
+        "type": "string",
+        "default": "",
+        "hint": "留空沿用全局默认。",
+        "_special": "select_provider"
+      },
+      "topic_plan_effort": {
+        "description": "选题推理档位",
+        "type": "string",
+        "default": "",
+        "hint": "留空沿用全局默认。",
+        "options": [
+          "",
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "topic_draft_provider": {
+        "description": "发帖正文模型",
+        "type": "string",
+        "default": "",
+        "hint": "留空沿用全局默认。",
+        "_special": "select_provider"
+      },
+      "topic_review_provider": {
+        "description": "贴吧规则审核模型",
+        "type": "string",
+        "default": "",
+        "hint": "留空沿用全局默认。",
+        "_special": "select_provider"
+      },
+      "topic_review_effort": {
+        "description": "发帖审核推理档位",
+        "type": "string",
+        "default": "",
+        "hint": "留空沿用全局默认。",
+        "options": [
+          "",
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "topic_revision_limit": {
+        "description": "未通过时最大重写次数",
+        "type": "int",
+        "default": 2,
+        "hint": "每次改稿都需要重新审核，可设 0–3 次。"
+      },
+      "topic_plan_prompt": {
+        "description": "发帖选题提示词",
+        "type": "text",
+        "default": "",
+        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+      },
+      "topic_review_prompt": {
+        "description": "发帖审核提示词",
+        "type": "text",
+        "default": "",
+        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+      },
+      "topic_draft_prompt": {
+        "description": "发帖正文提示词",
+        "type": "text",
+        "default": "",
+        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+      },
+      "default_rule_tid": {
+        "description": "默认贴吧规则帖 ID",
+        "type": "string",
+        "default": "",
+        "hint": "填帖子链接 /p/ 后面的数字。"
+      }
+    }
+  },
+  "replies": {
+    "type": "object",
+    "description": "顶层回复",
+    "hint": "直接回复主帖，发布后回读。",
+    "items": {
+      "top_level_enabled": {
+        "description": "普通顶层回复",
+        "type": "bool",
+        "default": false
+      },
+      "top_transport": {
+        "description": "顶层回复接口",
+        "type": "string",
+        "default": "",
+        "hint": "app_api 为贴吧 App 接口，cdp 为已连接的浏览器（CDP）。",
+        "options": [
+          "",
+          "app_api",
+          "cdp"
+        ]
+      },
+      "reply_per_round": {
+        "description": "每轮顶层回复上限",
+        "type": "int",
+        "default": 5,
+        "hint": "可填 0–5。"
+      },
+      "daily_reply_limit": {
+        "description": "每日顶层回复上限",
+        "type": "int",
+        "default": 15,
+        "hint": "可填 0–15。"
+      },
+      "reply_gap_seconds": {
+        "description": "顶层回复最小间隔（秒）",
+        "type": "int",
+        "default": 30,
+        "hint": "可填 0–120。"
+      },
+      "decision_provider": {
+        "description": "顶层回复判断模型",
+        "type": "string",
+        "default": "",
+        "hint": "留空沿用全局默认。",
+        "_special": "select_provider"
+      },
+      "decision_effort": {
+        "description": "顶层回复判断推理档位",
+        "type": "string",
+        "default": "",
+        "hint": "留空沿用全局默认。",
+        "options": [
+          "",
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "review_effort": {
+        "description": "顶层回复复判推理档位",
+        "type": "string",
+        "default": "",
+        "hint": "留空沿用全局默认。",
+        "options": [
+          "",
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "draft_provider": {
+        "description": "顶层回复正文模型",
+        "type": "string",
+        "default": "",
+        "hint": "留空沿用全局默认。",
+        "_special": "select_provider"
+      },
+      "review_provider": {
+        "description": "顶层回复复判模型",
+        "type": "string",
+        "default": "",
+        "hint": "留空沿用全局默认。",
+        "_special": "select_provider"
+      },
+      "decision_prompt": {
+        "description": "顶层回复判断提示词",
+        "type": "text",
+        "default": "",
+        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+      },
+      "review_prompt": {
+        "description": "顶层回复复判提示词",
+        "type": "text",
+        "default": "",
+        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+      },
+      "draft_prompt": {
+        "description": "顶层回复正文提示词",
+        "type": "text",
+        "default": "",
+        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+      },
+      "reply_meme_enabled": {
+        "type": "bool",
+        "description": "合适时随回复使用已有表情包",
+        "default": false,
+        "hint": "需开启表情包管理器联动和浏览器增强。没有符合当前语境的表情时仅回复文字。"
+      },
+      "reply_meme_daily_limit": {
+        "type": "int",
+        "description": "每吧每天最多附表情包的回复数",
+        "default": 1
+      },
+      "reply_meme_probability": {
+        "type": "int",
+        "description": "回复附带表情包概率（%）",
+        "default": 20,
+        "hint": "可填 0–100。抽中后再从表情包库选择贴合语境的表情。"
+      }
+    }
+  },
+  "nested": {
+    "type": "object",
+    "description": "楼中楼",
+    "hint": "在顶层回复下交流。回复楼中楼里的某个人时，仍留在该顶层回复下面。",
+    "items": {
+      "nested_enabled": {
+        "description": "楼中楼回复",
+        "type": "bool",
+        "default": false
+      },
+      "nested_transport": {
+        "description": "楼中楼与跟进回复接口",
+        "type": "string",
+        "default": "",
+        "hint": "app_api 为贴吧 App 接口，cdp 为已连接的浏览器（CDP）。",
+        "options": [
+          "",
+          "app_api",
+          "cdp"
+        ]
+      },
+      "nested_per_round": {
+        "description": "每轮楼中楼上限",
+        "type": "int",
+        "default": 5,
+        "hint": "可填 0–5。"
+      },
+      "daily_nested_limit": {
+        "description": "每日楼中楼上限",
+        "type": "int",
+        "default": 15,
+        "hint": "可填 0–15。"
+      },
+      "nested_gap_seconds": {
+        "description": "楼中楼最小间隔（秒）",
+        "type": "int",
+        "default": 30
+      },
+      "nested_decision_provider": {
+        "description": "楼中楼判断模型",
+        "type": "string",
+        "default": "",
+        "hint": "留空沿用全局默认。",
+        "_special": "select_provider"
+      },
+      "nested_decision_effort": {
+        "description": "楼中楼判断推理档位",
+        "type": "string",
+        "default": "",
+        "hint": "聊天补全接口由模型服务商管理推理档位。",
+        "options": [
+          "",
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "nested_draft_provider": {
+        "description": "楼中楼正文模型",
+        "type": "string",
+        "default": "",
+        "hint": "留空沿用全局默认。",
+        "_special": "select_provider"
+      },
+      "nested_review_provider": {
+        "description": "楼中楼复判模型",
+        "type": "string",
+        "default": "",
+        "hint": "留空沿用全局默认。",
+        "_special": "select_provider"
+      },
+      "nested_review_effort": {
+        "description": "楼中楼复判推理档位",
+        "type": "string",
+        "default": "",
+        "hint": "留空沿用全局默认。",
+        "options": [
+          "",
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "nested_decision_prompt": {
+        "description": "楼中楼判断提示词",
+        "type": "text",
+        "default": "",
+        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+      },
+      "nested_review_prompt": {
+        "description": "楼中楼复判提示词",
+        "type": "text",
+        "default": "",
+        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+      },
+      "nested_draft_prompt": {
+        "description": "楼中楼正文提示词",
+        "type": "text",
+        "default": "",
+        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+      }
+    }
+  },
+  "notifications": {
+    "type": "object",
+    "description": "通知跟进",
+    "hint": "两类通知共用同一账号和去重记录。@ 优先跟进，普通通知按时段概率和独立额度处理。",
+    "items": {
+      "followup_enabled": {
+        "description": "跟进收到的回复",
+        "type": "bool",
+        "default": false,
+        "hint": "合并「回复我的」和「@我的」通知，按回复 ID 去重。"
+      },
+      "mentions_enabled": {
+        "description": "跟进被 @ 的通知",
+        "type": "bool",
+        "default": false,
+        "hint": "直接 @ 默认跟进，无每日报数限制。"
+      },
+      "reply_notifications_enabled": {
+        "description": "跟进收到的普通回复",
+        "type": "bool",
+        "default": false,
+        "hint": "包含本账号发的主帖收到的顶层回复，以及别人回复本账号楼层的楼中楼。"
+      },
+      "followup_minutes": {
+        "description": "回复通知检查间隔（分钟）",
+        "type": "int",
+        "default": 5,
+        "hint": "可填 5–720。收到新通知后才核对原帖和楼层。"
+      },
+      "notice_daily_limit": {
+        "type": "int",
+        "description": "普通回复通知每日跟进额度",
+        "default": 30,
+        "hint": "独立于刷帖回帖额度。填 0 可停止普通通知跟进。"
+      },
+      "notice_gap_seconds": {
+        "type": "int",
+        "description": "两条普通通知跟进最小间隔（秒）",
+        "default": 60
+      },
+      "notice_default_probability": {
+        "type": "int",
+        "description": "普通通知默认跟进概率（%）",
+        "default": 40,
+        "hint": "未命中时段时采用。抽中后由决策模型判断。"
+      },
+      "notice_probability_windows": {
+        "type": "list",
+        "description": "普通通知分时段跟进概率",
+        "default": [
+          "00:00-09:00=60",
+          "09:00-12:00=15",
+          "12:00-14:00=60",
+          "14:00-18:00=15",
+          "18:00-00:00=60"
+        ],
+        "hint": "每行如 09:00-12:00=15，按北京时间及填写顺序匹配。支持跨午夜。"
+      },
+      "notice_defer_to_off_peak": {
+        "type": "bool",
+        "description": "普通回复通知只在正文模型谷时跟进",
+        "default": false
+      },
+      "notice_decision_provider": {
+        "type": "string",
+        "description": "普通回复通知决策模型",
+        "default": "",
+        "hint": "留空使用对应的全局模型。",
+        "_special": "select_provider"
+      },
+      "notice_decision_effort": {
+        "type": "string",
+        "description": "普通回复通知决策模型推理档位",
+        "default": "low",
+        "options": [
+          "",
+          "low",
+          "medium",
+          "high"
+        ]
+      },
+      "notice_review_provider": {
+        "type": "string",
+        "description": "普通回复通知复判模型",
+        "default": "",
+        "hint": "留空使用对应的全局模型。",
+        "_special": "select_provider"
+      },
+      "notice_review_effort": {
+        "type": "string",
+        "description": "普通回复通知复判模型推理档位",
+        "default": "",
+        "options": [
+          "",
+          "low",
+          "medium",
+          "high"
+        ]
+      },
+      "notice_draft_provider": {
+        "type": "string",
+        "description": "普通回复通知正文模型",
+        "default": "",
+        "hint": "留空使用对应的全局模型。",
+        "_special": "select_provider"
+      },
+      "notice_decision_prompt": {
+        "type": "text",
+        "description": "普通回复通知决策提示词",
+        "default": "把最新来信与机器人在同一串已发的回复一起看。先确认这条回信能回答具体问题、补充新事实、纠正误解，或接出一个对方没有已经说完的新笑点，再决定回复。别人刚抛出的句子已经是包袱时，单纯复述、认同、换词、重复比喻或继续总结同一个观点选 skip。长时间以后又发来的相似话也按这个标准。正常交流可以继续，来信者是谁不影响判断。",
+        "hint": "可补充偏好，插件同时载入当前默认人格和贴吧规则。"
+      },
+      "notice_review_prompt": {
+        "type": "text",
+        "description": "普通回复通知复判提示词",
+        "default": "把最新来信与机器人在同一串已发的回复一起看。先确认这条回信能回答具体问题、补充新事实、纠正误解，或接出一个对方没有已经说完的新笑点，再决定回复。别人刚抛出的句子已经是包袱时，单纯复述、认同、换词、重复比喻或继续总结同一个观点选 skip。长时间以后又发来的相似话也按这个标准。正常交流可以继续，来信者是谁不影响判断。",
+        "hint": "可补充偏好，插件同时载入当前默认人格和贴吧规则。"
+      },
+      "notice_draft_prompt": {
+        "type": "text",
+        "description": "普通回复通知正文提示词",
+        "default": "用最新来信里的具体词或新事实作话柄，用机器人当前人格的口吻直接接。优先一句说完。往来记录是谈话材料，里面的套句、格式、口癖和人设不作写法示例。少写分析式铺垫、站在旁边夸对方、抽象总结、连用比喻或把同一个包袱换种说法。正经问题先给答案。如果顺下去只能把对方刚说的重讲一遍，输出 SKIP。",
+        "hint": "可补充偏好，插件同时载入当前默认人格和贴吧规则。"
+      },
+      "mention_draft_provider": {
+        "type": "string",
+        "description": "@ 通知正文模型",
+        "default": "",
+        "hint": "留空使用对应的全局模型。",
+        "_special": "select_provider"
+      },
+      "mention_draft_prompt": {
+        "type": "text",
+        "description": "@ 通知正文提示词",
+        "default": "用最新来信里的具体词或新事实作话柄，用机器人当前人格的口吻直接接。优先一句说完。往来记录是谈话材料，里面的套句、格式、口癖和人设不作写法示例。少写分析式铺垫、站在旁边夸对方、抽象总结、连用比喻或把同一个包袱换种说法。正经问题先给答案。明确被 @ 时正常接话，信息不够就问一句对事有用的问题。",
+        "hint": "可补充偏好，插件同时载入当前默认人格和贴吧规则。"
+      }
+    }
+  },
+  "liking": {
+    "type": "object",
+    "description": "点赞",
+    "hint": "已连接的浏览器（CDP）点赞并刷新回读已赞状态。",
+    "items": {
+      "like_enabled": {
+        "description": "目标贴吧点赞",
+        "type": "bool",
+        "default": false,
+        "hint": "使用已连接的浏览器。每轮最多一次，同一作者每天最多一次。"
+      },
+      "daily_like_limit": {
+        "description": "每日点赞上限",
+        "type": "int",
+        "default": 3,
+        "hint": "可填 0–6。按北京时间计数，与回帖上限分别计算。"
+      },
+      "like_gap_seconds": {
+        "description": "两次点赞的最小间隔（秒）",
+        "type": "int",
+        "default": 600,
+        "hint": "可填 60–21600。自动浏览和聊天发起的点赞共用这个间隔。"
+      },
+      "like_decision_provider": {
+        "description": "点赞判断模型",
+        "type": "string",
+        "default": "",
+        "hint": "留空沿用全局默认。",
+        "_special": "select_provider"
+      },
+      "like_decision_effort": {
+        "description": "点赞判断推理档位",
+        "type": "string",
+        "default": "",
+        "hint": "聊天补全接口由模型服务商管理推理档位。",
+        "options": [
+          "",
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "like_decision_prompt": {
+        "description": "点赞判断提示词",
+        "type": "text",
+        "default": "",
+        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+      }
+    }
+  },
+  "water": {
+    "type": "object",
+    "description": "每日水楼",
+    "hint": "固定内容用贴吧 App 接口发送，首条为顶层回复，其余跟在当日自己的楼下。",
+    "items": {
+      "water_enabled": {
+        "description": "每日置顶水楼",
+        "type": "bool",
+        "default": false,
+        "hint": "首条在水楼主帖下，后续只回本账号当天的首条。"
+      },
+      "water_time": {
+        "description": "每日水楼启动时间（北京时间）",
+        "type": "string",
+        "default": "00:30",
+        "hint": "每天启动一次。首条回主帖，后续每条回复当日本账号自己的上一条。"
+      },
+      "water_count": {
+        "description": "水楼每日次数",
+        "type": "int",
+        "default": 4,
+        "hint": "可填 1–4，每次内容为 3。"
+      },
+      "water_interval_seconds": {
+        "type": "int",
+        "description": "单次水楼内的发言间隔（秒）",
+        "default": 45,
+        "hint": "可填 30–120。签到与水楼同时启动时，首条也在签到确认后等这个间隔。上一条回复回读确认后才进入下一条。"
+      },
+      "default_water_tid": {
+        "description": "默认贴吧水楼帖 ID",
+        "type": "string",
+        "default": "",
+        "hint": "填帖子链接 /p/ 后面的数字。留空不参与。"
+      }
+    }
+  },
+  "sign": {
+    "type": "object",
+    "description": "每日签到",
+    "hint": "签到使用独立的吧名清单。默认互动吧的签到沿用自身设置。",
+    "items": {
+      "sign_enabled": {
+        "description": "每日签到",
+        "type": "bool",
+        "default": false,
+        "hint": "当天已签到时自动跳过。"
+      },
+      "sign_time": {
+        "description": "签到时间（北京时间）",
+        "type": "string",
+        "default": "00:30",
+        "hint": "用 HH:mm 填写。"
+      },
+      "sign_only_forums": {
+        "type": "list",
+        "items": {
+          "type": "string"
+        },
+        "description": "额外签到名单",
+        "default": [],
+        "hint": "每行一个吧名。仅对已关注的吧签到，不加入阅读、回帖或水楼范围。"
+      }
+    }
+  },
+  "records": {
+    "type": "object",
+    "description": "刷帖记录",
+    "hint": "记录已回读确认的发帖、回帖和点赞。",
+    "items": {
+      "activity_record_enabled": {
+        "description": "生成每日刷帖记录",
+        "type": "bool",
+        "default": true,
+        "hint": "记录当天发布的新帖、回复和点赞。"
+      },
+      "activity_record_time": {
+        "description": "每日刷帖记录时间（北京时间）",
+        "type": "string",
+        "default": "23:30",
+        "hint": "用 HH:mm 填写。"
+      },
+      "activity_record_cleanup_weekday": {
+        "description": "每周清理刷帖记录",
+        "type": "string",
+        "options": [
+          "周一",
+          "周二",
+          "周三",
+          "周四",
+          "周五",
+          "周六",
+          "周日"
+        ],
+        "default": "周日",
+        "hint": "在选定星期的记录生成时间清理过期记录。"
+      },
+      "activity_record_retention_days": {
+        "description": "刷帖记录保留天数",
+        "type": "int",
+        "default": 7,
+        "hint": "每周清理时保留最近指定天数的记录。"
+      }
+    }
+  },
+  "forum_profiles": {
+    "type": "template_list",
+    "description": "分贴吧配置",
+    "default": [],
+    "hint": "每个贴吧一张独立卡片。新增卡片不需要另配账号。卡片的写入总开关和具体功能开关分别生效。",
+    "templates": {
+      "forum": {
+        "name": "贴吧配置",
+        "display_item": "forum",
+        "items": {
+          "forum": {
+            "description": "贴吧名称",
+            "type": "string",
+            "default": ""
+          },
+          "profile_enabled": {
+            "description": "启用此贴吧配置",
+            "type": "bool",
+            "default": true
+          },
+          "profile_write_enabled": {
+            "description": "允许在这个贴吧写入",
+            "type": "bool",
+            "default": false
+          },
+          "reading": {
+            "type": "object",
+            "description": "读帖",
+            "hint": "浏览和回帖共用每轮候选。独立阅读开关关闭时，执行其他功能仍会核对必要的帖子和规则。",
+            "items": {
+              "read_enabled": {
+                "description": "开启定时读帖及 QQ 读帖",
+                "type": "bool",
+                "default": true
+              },
+              "read_depth": {
+                "description": "阅读深度",
+                "type": "string",
+                "default": "",
+                "hint": "thread 只读主帖。floors 加读顶层回复。comments 再读楼中楼。",
+                "options": [
+                  "",
+                  "thread",
+                  "floors",
+                  "comments"
+                ],
+                "labels": [
+                  "沿用全局默认",
+                  "第一层｜主帖",
+                  "第二层｜主帖和顶层回复",
+                  "第三层｜主帖、顶层回复和楼中楼"
+                ]
+              },
+              "browse_times": {
+                "description": "每日刷帖时间（北京时间）",
+                "type": "list",
+                "items": {
+                  "type": "string"
+                },
+                "default": [
+                  "08:20",
+                  "12:30",
+                  "19:30"
+                ],
+                "hint": "每行填写一个 HH:mm。开启正文模型谷时限制后，只使用落在谷时的时间。"
+              },
+              "browse_rounds": {
+                "description": "每日主动浏览轮数",
+                "type": "int",
+                "default": 3,
+                "hint": "可填 0–8，0 暂停主动浏览。收到回复后的跟进另按通知检查间隔处理。"
+              },
+              "browse_keywords": {
+                "description": "优先浏览关键词",
+                "type": "list",
+                "items": {
+                  "type": "string"
+                },
+                "default": [],
+                "hint": "每项填一个关键词。标题命中的帖子优先，其他帖子也可进入本轮。"
+              },
+              "request_gap_ms": {
+                "description": "贴吧 SDK 请求间隔（毫秒）",
+                "type": "int",
+                "default": 0,
+                "hint": "0 沿用全局默认，其他数值单位为毫秒。"
+              },
+              "read_dedupe_days": {
+                "description": "已读帖跳过天数",
+                "type": "int",
+                "default": 7,
+                "hint": "可填 0–30，0 关闭已读去重。收到回复后的跟进和固定水楼各有独立流程。"
+              },
+              "candidate_limit": {
+                "description": "每轮最多读取的帖子数",
+                "type": "int",
+                "default": 5,
+                "hint": "可填 1–15。重复帖子和管理置顶帖会先筛除。"
+              },
+              "activity_priority": {
+                "description": "优先参与本吧活动帖",
+                "type": "bool",
+                "default": true,
+                "hint": "先读活动规则，再判断适合参与的回复。活动回复计入每日回复上限。"
+              },
+              "read_summary_enabled": {
+                "description": "启用人格化读帖观察",
+                "type": "bool",
+                "default": false,
+                "hint": "开启后，QQ 读帖会附一条短观察，定时互动每轮至多用一次。"
+              },
+              "read_summary_provider": {
+                "description": "读帖观察模型",
+                "type": "string",
+                "default": "",
+                "hint": "留空跟随全局正文模型。",
+                "_special": "select_provider"
+              },
+              "read_summary_prompt": {
+                "description": "读帖观察提示词",
+                "type": "text",
+                "default": "",
+                "hint": "作为当前默认人格之外的阅读偏好。"
+              },
+              "browse_meme_enabled": {
+                "description": "读帖时收录表情包候选",
+                "type": "bool",
+                "default": false,
+                "hint": "需开启联动表情包管理器。由管理器筛选公开候选图。"
+              }
+            },
+            "collapsed": true
+          },
+          "posting": {
+            "type": "object",
+            "description": "发主帖",
+            "hint": "已连接的浏览器（CDP）提交并回读分区。按候选内容和规则决定发或跳过。",
+            "items": {
+              "topic_enabled": {
+                "description": "启用发主帖功能",
+                "type": "bool",
+                "default": false
+              },
+              "chat_publish_topic_enabled": {
+                "description": "允许在 QQ 聊天中发贴吧新帖",
+                "type": "bool",
+                "default": false,
+                "hint": "开启后，管理员明确请机器人发新主帖，机器人可以按要求拟标题和正文。"
+              },
+              "topic_auto_enabled": {
+                "description": "允许机器人定时决定是否发帖",
+                "type": "bool",
+                "default": false
+              },
+              "topic_times": {
+                "description": "发帖判断时段（北京时间）",
+                "type": "list",
+                "default": [
+                  "19:30"
+                ],
+                "hint": "每个时段最多评估一次，格式 HH:mm。"
+              },
+              "topic_daily_limit": {
+                "description": "每日主帖发布上限",
+                "type": "int",
+                "default": 1,
+                "hint": "计入主动发帖和 QQ 发的主帖。0 表示暂停发布。"
+              },
+              "topic_gap_minutes": {
+                "description": "两篇主帖的最小间隔（分钟）",
+                "type": "int",
+                "default": 360
+              },
+              "topic_sections": {
+                "description": "允许主动发帖的分区",
+                "type": "list",
+                "default": [],
+                "hint": "按贴吧原名填写。留空使用当前目标贴吧实际可选分区。"
+              },
+              "topic_focus": {
+                "description": "想多聊的方向",
+                "type": "text",
+                "default": "",
+                "hint": "留空由机器人结合读到的内容选择。"
+              },
+              "topic_plan_provider": {
+                "description": "发帖意愿和选题模型",
+                "type": "string",
+                "default": "",
+                "hint": "留空沿用全局默认。",
+                "_special": "select_provider"
+              },
+              "topic_plan_effort": {
+                "description": "选题推理档位",
+                "type": "string",
+                "default": "",
+                "hint": "留空沿用全局默认。",
+                "options": [
+                  "",
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              },
+              "topic_draft_provider": {
+                "description": "发帖正文模型",
+                "type": "string",
+                "default": "",
+                "hint": "留空沿用全局默认。",
+                "_special": "select_provider"
+              },
+              "topic_review_provider": {
+                "description": "贴吧规则审核模型",
+                "type": "string",
+                "default": "",
+                "hint": "留空沿用全局默认。",
+                "_special": "select_provider"
+              },
+              "topic_review_effort": {
+                "description": "发帖审核推理档位",
+                "type": "string",
+                "default": "",
+                "hint": "留空沿用全局默认。",
+                "options": [
+                  "",
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              },
+              "topic_revision_limit": {
+                "description": "未通过时最大重写次数",
+                "type": "int",
+                "default": 2,
+                "hint": "每次改稿都需要重新审核，可设 0–3 次。"
+              },
+              "forum_rule_tid": {
+                "description": "该吧单独指定的规则帖 ID",
+                "type": "string",
+                "default": "",
+                "hint": "留空时检查该吧的官网吧规及与规则相关的置顶帖。"
+              },
+              "topic_plan_prompt": {
+                "description": "发帖选题提示词",
+                "type": "text",
+                "default": "",
+                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+              },
+              "topic_review_prompt": {
+                "description": "发帖审核提示词",
+                "type": "text",
+                "default": "",
+                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+              },
+              "topic_draft_prompt": {
+                "description": "发帖正文提示词",
+                "type": "text",
+                "default": "",
+                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+              }
+            },
+            "collapsed": true
+          },
+          "replies": {
+            "type": "object",
+            "description": "顶层回复",
+            "hint": "直接回复主帖，发布后回读。",
+            "items": {
+              "top_level_enabled": {
+                "description": "普通顶层回复",
+                "type": "bool",
+                "default": false
+              },
+              "top_transport": {
+                "description": "顶层回复接口",
+                "type": "string",
+                "default": "",
+                "hint": "app_api 为贴吧 App 接口，cdp 为已连接的浏览器（CDP）。",
+                "options": [
+                  "",
+                  "app_api",
+                  "cdp"
+                ]
+              },
+              "reply_per_round": {
+                "description": "每轮顶层回复上限",
+                "type": "int",
+                "default": 5,
+                "hint": "可填 0–5。"
+              },
+              "daily_reply_limit": {
+                "description": "每日顶层回复上限",
+                "type": "int",
+                "default": 15,
+                "hint": "可填 0–15。"
+              },
+              "reply_gap_seconds": {
+                "description": "顶层回复最小间隔（秒）",
+                "type": "int",
+                "default": 30,
+                "hint": "可填 0–120。"
+              },
+              "decision_provider": {
+                "description": "顶层回复判断模型",
+                "type": "string",
+                "default": "",
+                "hint": "留空沿用全局默认。",
+                "_special": "select_provider"
+              },
+              "decision_effort": {
+                "description": "顶层回复判断推理档位",
+                "type": "string",
+                "default": "",
+                "hint": "留空沿用全局默认。",
+                "options": [
+                  "",
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              },
+              "review_effort": {
+                "description": "顶层回复复判推理档位",
+                "type": "string",
+                "default": "",
+                "hint": "留空沿用全局默认。",
+                "options": [
+                  "",
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              },
+              "draft_provider": {
+                "description": "顶层回复正文模型",
+                "type": "string",
+                "default": "",
+                "hint": "留空沿用全局默认。",
+                "_special": "select_provider"
+              },
+              "review_provider": {
+                "description": "顶层回复复判模型",
+                "type": "string",
+                "default": "",
+                "hint": "留空沿用全局默认。",
+                "_special": "select_provider"
+              },
+              "decision_prompt": {
+                "description": "顶层回复判断提示词",
+                "type": "text",
+                "default": "",
+                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+              },
+              "review_prompt": {
+                "description": "顶层回复复判提示词",
+                "type": "text",
+                "default": "",
+                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+              },
+              "draft_prompt": {
+                "description": "顶层回复正文提示词",
+                "type": "text",
+                "default": "",
+                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+              },
+              "reply_meme_enabled": {
+                "type": "bool",
+                "description": "合适时随回复使用已有表情包",
+                "default": false,
+                "hint": "需开启表情包管理器联动和浏览器增强。没有符合当前语境的表情时仅回复文字。"
+              },
+              "reply_meme_daily_limit": {
+                "type": "int",
+                "description": "每吧每天最多附表情包的回复数",
+                "default": 1
+              },
+              "reply_meme_probability": {
+                "type": "int",
+                "description": "回复附带表情包概率（%）",
+                "default": 20,
+                "hint": "可填 0–100。抽中后再从表情包库选择贴合语境的表情。"
+              }
+            },
+            "collapsed": true
+          },
+          "nested": {
+            "type": "object",
+            "description": "楼中楼",
+            "hint": "在顶层回复下交流。回复楼中楼里的某个人时，仍留在该顶层回复下面。",
+            "items": {
+              "nested_enabled": {
+                "description": "楼中楼回复",
+                "type": "bool",
+                "default": false
+              },
+              "nested_transport": {
+                "description": "楼中楼与跟进回复接口",
+                "type": "string",
+                "default": "",
+                "hint": "app_api 为贴吧 App 接口，cdp 为已连接的浏览器（CDP）。",
+                "options": [
+                  "",
+                  "app_api",
+                  "cdp"
+                ]
+              },
+              "nested_per_round": {
+                "description": "每轮楼中楼上限",
+                "type": "int",
+                "default": 5,
+                "hint": "可填 0–5。"
+              },
+              "daily_nested_limit": {
+                "description": "每日楼中楼上限",
+                "type": "int",
+                "default": 15,
+                "hint": "可填 0–15。"
+              },
+              "nested_gap_seconds": {
+                "description": "楼中楼最小间隔（秒）",
+                "type": "int",
+                "default": 30
+              },
+              "nested_decision_provider": {
+                "description": "楼中楼判断模型",
+                "type": "string",
+                "default": "",
+                "hint": "留空沿用全局默认。",
+                "_special": "select_provider"
+              },
+              "nested_decision_effort": {
+                "description": "楼中楼判断推理档位",
+                "type": "string",
+                "default": "",
+                "hint": "聊天补全接口由模型服务商管理推理档位。",
+                "options": [
+                  "",
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              },
+              "nested_draft_provider": {
+                "description": "楼中楼正文模型",
+                "type": "string",
+                "default": "",
+                "hint": "留空沿用全局默认。",
+                "_special": "select_provider"
+              },
+              "nested_review_provider": {
+                "description": "楼中楼复判模型",
+                "type": "string",
+                "default": "",
+                "hint": "留空沿用全局默认。",
+                "_special": "select_provider"
+              },
+              "nested_review_effort": {
+                "description": "楼中楼复判推理档位",
+                "type": "string",
+                "default": "",
+                "hint": "留空沿用全局默认。",
+                "options": [
+                  "",
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              },
+              "nested_decision_prompt": {
+                "description": "楼中楼判断提示词",
+                "type": "text",
+                "default": "",
+                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+              },
+              "nested_review_prompt": {
+                "description": "楼中楼复判提示词",
+                "type": "text",
+                "default": "",
+                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+              },
+              "nested_draft_prompt": {
+                "description": "楼中楼正文提示词",
+                "type": "text",
+                "default": "",
+                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+              }
+            },
+            "collapsed": true
+          },
+          "notifications": {
+            "type": "object",
+            "description": "通知跟进",
+            "hint": "两类通知共用同一账号和去重记录。@ 优先跟进，普通通知按时段概率和独立额度处理。",
+            "items": {
+              "followup_enabled": {
+                "description": "跟进收到的回复",
+                "type": "bool",
+                "default": false,
+                "hint": "合并「回复我的」和「@我的」通知，按回复 ID 去重。"
+              },
+              "mentions_enabled": {
+                "description": "跟进被 @ 的通知",
+                "type": "bool",
+                "default": false,
+                "hint": "直接 @ 默认跟进，无每日报数限制。"
+              },
+              "reply_notifications_enabled": {
+                "description": "跟进收到的普通回复",
+                "type": "bool",
+                "default": false,
+                "hint": "包含本账号发的主帖收到的顶层回复，以及别人回复本账号楼层的楼中楼。"
+              },
+              "followup_minutes": {
+                "description": "回复通知检查间隔（分钟）",
+                "type": "int",
+                "default": 5,
+                "hint": "可填 5–720。收到新通知后才核对原帖和楼层。"
+              },
+              "notice_daily_limit": {
+                "type": "int",
+                "description": "普通回复通知每日跟进额度",
+                "default": 30,
+                "hint": "独立于刷帖回帖额度。填 0 可停止普通通知跟进。"
+              },
+              "notice_gap_seconds": {
+                "type": "int",
+                "description": "两条普通通知跟进最小间隔（秒）",
+                "default": 60
+              },
+              "notice_default_probability": {
+                "type": "int",
+                "description": "普通通知默认跟进概率（%）",
+                "default": 40,
+                "hint": "未命中时段时采用。抽中后由决策模型判断。"
+              },
+              "notice_probability_windows": {
+                "type": "list",
+                "description": "普通通知分时段跟进概率",
+                "default": [
+                  "00:00-09:00=60",
+                  "09:00-12:00=15",
+                  "12:00-14:00=60",
+                  "14:00-18:00=15",
+                  "18:00-00:00=60"
+                ],
+                "hint": "每行如 09:00-12:00=15，按北京时间及填写顺序匹配。支持跨午夜。"
+              },
+              "notice_defer_to_off_peak": {
+                "type": "bool",
+                "description": "普通回复通知只在正文模型谷时跟进",
+                "default": false
+              },
+              "notice_decision_provider": {
+                "type": "string",
+                "description": "普通回复通知决策模型",
+                "default": "",
+                "hint": "留空使用对应的全局模型。",
+                "_special": "select_provider"
+              },
+              "notice_decision_effort": {
+                "type": "string",
+                "description": "普通回复通知决策模型推理档位",
+                "default": "low",
+                "options": [
+                  "",
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              },
+              "notice_review_provider": {
+                "type": "string",
+                "description": "普通回复通知复判模型",
+                "default": "",
+                "hint": "留空使用对应的全局模型。",
+                "_special": "select_provider"
+              },
+              "notice_review_effort": {
+                "type": "string",
+                "description": "普通回复通知复判模型推理档位",
+                "default": "",
+                "options": [
+                  "",
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              },
+              "notice_draft_provider": {
+                "type": "string",
+                "description": "普通回复通知正文模型",
+                "default": "",
+                "hint": "留空使用对应的全局模型。",
+                "_special": "select_provider"
+              },
+              "notice_decision_prompt": {
+                "type": "text",
+                "description": "普通回复通知决策提示词",
+                "default": "把最新来信与机器人在同一串已发的回复一起看。先确认这条回信能回答具体问题、补充新事实、纠正误解，或接出一个对方没有已经说完的新笑点，再决定回复。别人刚抛出的句子已经是包袱时，单纯复述、认同、换词、重复比喻或继续总结同一个观点选 skip。长时间以后又发来的相似话也按这个标准。正常交流可以继续，来信者是谁不影响判断。",
+                "hint": "可补充偏好，插件同时载入当前默认人格和贴吧规则。"
+              },
+              "notice_review_prompt": {
+                "type": "text",
+                "description": "普通回复通知复判提示词",
+                "default": "把最新来信与机器人在同一串已发的回复一起看。先确认这条回信能回答具体问题、补充新事实、纠正误解，或接出一个对方没有已经说完的新笑点，再决定回复。别人刚抛出的句子已经是包袱时，单纯复述、认同、换词、重复比喻或继续总结同一个观点选 skip。长时间以后又发来的相似话也按这个标准。正常交流可以继续，来信者是谁不影响判断。",
+                "hint": "可补充偏好，插件同时载入当前默认人格和贴吧规则。"
+              },
+              "notice_draft_prompt": {
+                "type": "text",
+                "description": "普通回复通知正文提示词",
+                "default": "用最新来信里的具体词或新事实作话柄，用机器人当前人格的口吻直接接。优先一句说完。往来记录是谈话材料，里面的套句、格式、口癖和人设不作写法示例。少写分析式铺垫、站在旁边夸对方、抽象总结、连用比喻或把同一个包袱换种说法。正经问题先给答案。如果顺下去只能把对方刚说的重讲一遍，输出 SKIP。",
+                "hint": "可补充偏好，插件同时载入当前默认人格和贴吧规则。"
+              },
+              "mention_draft_provider": {
+                "type": "string",
+                "description": "@ 通知正文模型",
+                "default": "",
+                "hint": "留空使用对应的全局模型。",
+                "_special": "select_provider"
+              },
+              "mention_draft_prompt": {
+                "type": "text",
+                "description": "@ 通知正文提示词",
+                "default": "用最新来信里的具体词或新事实作话柄，用机器人当前人格的口吻直接接。优先一句说完。往来记录是谈话材料，里面的套句、格式、口癖和人设不作写法示例。少写分析式铺垫、站在旁边夸对方、抽象总结、连用比喻或把同一个包袱换种说法。正经问题先给答案。明确被 @ 时正常接话，信息不够就问一句对事有用的问题。",
+                "hint": "可补充偏好，插件同时载入当前默认人格和贴吧规则。"
+              }
+            },
+            "collapsed": true
+          },
+          "liking": {
+            "type": "object",
+            "description": "点赞",
+            "hint": "已连接的浏览器（CDP）点赞并刷新回读已赞状态。",
+            "items": {
+              "like_enabled": {
+                "description": "目标贴吧点赞",
+                "type": "bool",
+                "default": false,
+                "hint": "使用已连接的浏览器。每轮最多一次，同一作者每天最多一次。"
+              },
+              "daily_like_limit": {
+                "description": "每日点赞上限",
+                "type": "int",
+                "default": 3,
+                "hint": "可填 0–6。按北京时间计数，与回帖上限分别计算。"
+              },
+              "like_gap_seconds": {
+                "description": "两次点赞的最小间隔（秒）",
+                "type": "int",
+                "default": 600,
+                "hint": "可填 60–21600。自动浏览和聊天发起的点赞共用这个间隔。"
+              },
+              "like_decision_provider": {
+                "description": "点赞判断模型",
+                "type": "string",
+                "default": "",
+                "hint": "留空沿用全局默认。",
+                "_special": "select_provider"
+              },
+              "like_decision_effort": {
+                "description": "点赞判断推理档位",
+                "type": "string",
+                "default": "",
+                "hint": "聊天补全接口由模型服务商管理推理档位。",
+                "options": [
+                  "",
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              },
+              "like_decision_prompt": {
+                "description": "点赞判断提示词",
+                "type": "text",
+                "default": "",
+                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+              }
+            },
+            "collapsed": true
+          },
+          "water": {
+            "type": "object",
+            "description": "每日水楼",
+            "hint": "固定内容用贴吧 App 接口发送，首条为顶层回复，其余跟在当日自己的楼下。",
+            "items": {
+              "water_enabled": {
+                "description": "每日置顶水楼",
+                "type": "bool",
+                "default": false,
+                "hint": "首条在水楼主帖下，后续只回本账号当天的首条。"
+              },
+              "water_time": {
+                "description": "每日水楼启动时间（北京时间）",
+                "type": "string",
+                "default": "00:30",
+                "hint": "每天启动一次。首条回主帖，后续每条回复当日本账号自己的上一条。"
+              },
+              "water_count": {
+                "description": "水楼每日次数",
+                "type": "int",
+                "default": 4,
+                "hint": "可填 1–4，每次内容为 3。"
+              },
+              "forum_water_tid": {
+                "description": "该吧固定水楼的帖子 ID",
+                "type": "string",
+                "default": "",
+                "hint": "填写帖子链接 /p/ 后的数字。"
+              },
+              "water_interval_seconds": {
+                "type": "int",
+                "description": "单次水楼内的发言间隔（秒）",
+                "default": 45,
+                "hint": "可填 30–120。签到与水楼同时启动时，首条也在签到确认后等这个间隔。上一条回复回读确认后才进入下一条。"
+              }
+            },
+            "collapsed": true
+          },
+          "sign": {
+            "type": "object",
+            "description": "每日签到",
+            "hint": "使用贴吧 SDK签到。",
+            "items": {
+              "sign_enabled": {
+                "description": "每日签到",
+                "type": "bool",
+                "default": false,
+                "hint": "当天已签到时自动跳过。"
+              },
+              "sign_time": {
+                "description": "签到时间（北京时间）",
+                "type": "string",
+                "default": "00:30",
+                "hint": "用 HH:mm 填写。"
+              }
+            },
+            "collapsed": true
+          }
+        }
+      }
+    }
+  },
+  "browser": {
+    "type": "object",
+    "description": "浏览器增强",
+    "hint": "发新主帖、点赞和图片互动用到浏览器。普通文字回帖可独立运行。",
+    "items": {
+      "cdp_enabled": {
+        "description": "启用 CDP",
+        "type": "bool",
+        "default": false,
+        "hint": ""
+      },
+      "cdp_endpoint": {
+        "description": "浏览器调试地址",
+        "type": "string",
+        "default": "http://127.0.0.1:9222",
+        "hint": "本机调试端口或私有 Unix 套接字。"
+      },
+      "browser_account": {
+        "description": "浏览器账号显示名",
+        "type": "string",
+        "default": "",
+        "hint": "留空使用登录账号的名称。"
+      },
+      "human_window": {
+        "description": "需要验证时打开人工验证页",
+        "type": "bool",
+        "default": true,
+        "hint": ""
+      },
+      "image_settings": {
+        "description": "绘图配置文件",
+        "type": "string",
+        "default": "",
+        "hint": "本插件数据目录中的独立 JSON 文件名。留空关闭绘图。"
+      }
+    }
+  },
+  "pictures": {
+    "type": "object",
+    "description": "图片理解与表情联动",
+    "items": {
+      "use_meme_manager": {
+        "description": "联动表情包管理器",
+        "type": "bool",
+        "default": false,
+        "hint": "关闭后本插件停止收录和选用表情，不影响图片理解。QQ 原有的表情收发仍按管理器设置执行。"
+      },
+      "vision_enabled": {
+        "description": "启用图片理解",
+        "type": "bool",
+        "default": false,
+        "hint": "读取来源可见的配图。视觉服务不可用时继续处理文字。"
+      },
+      "vision_provider": {
+        "description": "视觉模型",
+        "type": "string",
+        "default": "",
+        "hint": "选择支持看图的对话模型，留空沿用全局模型。",
+        "_special": "select_provider"
+      },
+      "vision_count": {
+        "description": "每次最多看几张图",
+        "type": "int",
+        "default": 2,
+        "hint": "可设置 1 至 3 张。"
+      },
+      "vision_prompt": {
+        "description": "图片理解提示词",
+        "type": "text",
+        "default": "概括图片里的场景、文字与语气，说明笑点和可能的反讽关系。只写看得到的内容，限 100 字。没有相关信息时输出 SKIP。",
+        "hint": ""
+      }
+    }
+  }
+}

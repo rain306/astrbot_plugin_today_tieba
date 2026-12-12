@@ -1,0 +1,7 @@
+aiotieba==4.9.0
+httpx>=0.25
+filelock>=3.12
+jsonschema>=4.18
+tzdata
+aiohttp>=3.9
+Pillow>=10

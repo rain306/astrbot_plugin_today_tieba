@@ -5,7 +5,6 @@ from pathlib import Path
 import importlib
 from itertools import chain
 import json
-import logging
 import re
 import sys
 import types

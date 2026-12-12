@@ -1,5 +1,5 @@
 """Single-flight worker, owned by the plugin. Receives settings and credentials by pipe."""
-import asyncio,contextlib,hashlib,json,logging,os,re,sqlite3,subprocess,sys,time
+import asyncio,contextlib,hashlib,json,os,re,sqlite3,subprocess,sys,time
 from pathlib import Path
 if hasattr(os,'umask'):os.umask(0o077)
 ENV=json.loads(sys.stdin.buffer.readline())
@@ -15,10 +15,10 @@ BOARD=str(COMMON.get('write_forum') or '').strip().removesuffix('吧')
 WATER=str(ENV['config'].get('water',{}).get('default_water_tid','')).strip()
 RULES=str(ENV['config'].get('posting',{}).get('default_rule_tid','')).strip()
 BROWSER=ENV['config'].get('browser',{})
-logging.disable(logging.CRITICAL)
+_rpc_stream = sys.stdout
 runner=asyncio.Runner()
 def rpc(key,data):
-    print('TIEBA_RPC='+json.dumps(dict(key=key,data=data)),flush=True)
+    print('TIEBA_RPC='+json.dumps(dict(key=key,data=data)),file=_rpc_stream,flush=True)
     answer=json.loads(sys.stdin.buffer.readline())
     if not answer.get('ok'):raise ValueError('插件请求未完成 '+answer.get('error',''))
     return answer['data']

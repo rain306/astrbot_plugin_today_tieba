@@ -1,8 +1,8 @@
 """Schedule Tieba tasks from the AstrBot plugin settings."""
 
-import sys,asyncio,logging
+import sys,asyncio
 
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, redirect_stdout
 from datetime import date, datetime, timedelta
 from difflib import SequenceMatcher
 
@@ -2435,7 +2435,10 @@ def main():
             else:run(db,cfg,now)
 
 if __name__=='__main__':
-    try:main()
+    try:
+        # Only RPC messages belong on the parent pipe. The coordinator discards stderr.
+        with redirect_stdout(sys.stderr):
+            main()
     except Exception as ex:
         import traceback
         legacy.log(stage='engine_error',reason=type(ex).__name__,line=traceback.extract_tb(ex.__traceback__)[-1].lineno)

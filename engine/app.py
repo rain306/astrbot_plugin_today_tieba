@@ -6,13 +6,18 @@ import hmac
 import hashlib
 import html
 import json
-import logging
 import re
 import sys
 import time
 import unicodedata
 from importlib.metadata import version
 from urllib.parse import unquote
+
+if __name__ == "__main__":
+    # Keep the standalone worker's reply stream separate from SDK diagnostics.
+    import os
+    _reply_stream = sys.stdout
+    sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
 
 import httpx
 from aiotieba import Client
@@ -521,7 +526,8 @@ async def _run(request, trace, live=None):
 
 
 def emit(result):
-    print("TIEBA_APP=" + json.dumps(result, ensure_ascii=False), flush=True)
+    output = _reply_stream if __name__ == "__main__" else sys.stdout
+    print("TIEBA_APP=" + json.dumps(result, ensure_ascii=False), file=output, flush=True)
 
 
 def continuation_line(until):
@@ -559,7 +565,6 @@ async def serve(request):
 
 
 if __name__ == "__main__":
-    logging.disable(logging.CRITICAL)
     try:
         initial = json.loads(sys.stdin.readline(131072))
     except Exception:

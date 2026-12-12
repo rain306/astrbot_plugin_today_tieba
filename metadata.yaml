@@ -4,6 +4,7 @@ desc: 分吧阅读、按人格拟稿与审核，支持普通回复、楼中楼�
 version: v1.0.0
 author: rain306
 repo: https://github.com/rain306/astrbot_plugin_today_tieba
+category: integration
 astrbot_version: ">=4.30.4,<5"
 views:
   - name: dashboard

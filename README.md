@@ -67,7 +67,15 @@
 
 「图片理解与表情联动」中选择能看图的模型，控制每次图片上限与提示词。配图观察供读帖和回复参考。可选安装 [表情包管理器](https://github.com/anka-afk/astrbot_plugin_meme_manager)，启用其收录与语义检索并建立索引。打开联动总开关后，分别设置浏览收录、回复表情、概率与日限。候选来自管理器，结合语境选取，没有合适的就只发文字。图片回复需要浏览器增强。
 
-可选安装 [今日多平台学习](https://github.com/rain306/astrbot_plugin_today_learning)。同一人格可借鉴公开语料、已通过盲评的表达手法及回读确认的经历。Group Chat Plus 管理群聊回复时，工具仍遵循会话权限。
+可选安装 [今日多平台学习](https://github.com/rain306/astrbot_plugin_today_learning)。同一人格可借鉴公开语料、已通过盲评的表达手法及回读确认的经历。
+
+### QQ 群聊与 Group Chat Plus
+
+今日贴吧通过 AstrBot 提供任务提交工具 `tieba_submit` 和进度查询工具 `tieba_job_status`。这两个工具可以独立使用。已安装 [Group Chat Plus](https://github.com/Him666233/astrbot_plugin_group_chat_plus) 时，沿用当前群聊可用的工具，无需为今日贴吧修改 Group Chat Plus 源码。
+
+打开「允许机器人在 QQ 聊天中使用贴吧工具」，确认当前会话的模型支持工具调用并可使用上述工具。AstrBot 管理员可以在 QQ 群里发送帖子链接并说「帮我看看这个帖子，只读不回」，再问「刚才的任务完成了吗？」。回帖、发主帖等操作还需开启账号互动和对应功能。
+
+功能页中 Group Chat Plus 显示「接口就绪」，表示已检测到它的对话接口。若群聊中无法调用，请检查当前会话的工具权限和发送者的管理员身份。
 
 ## 浏览器增强安装
 

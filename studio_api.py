@@ -117,9 +117,7 @@ class Console:
             key=platform+'_credential'
             if key in self.schema[group]['items']:
                 creds[platform]=account_state(values.get(group,{}),platform,self.root)
-        pref={}
-        if self.prefs.is_file() and not self.prefs.is_symlink():
-            with suppress(Exception):pref=json.loads(self.prefs.read_text('utf8'))
+        pref=self.appearance()
         from .issue_feedback import VERSION
         return dict(issueVersion=VERSION,boards=[] if self.view.learning else self.boards.listing(),fields=fields,groups=groups,choices=choices,models=model,main=main,persona=persona,
                     prefs=pref,revision=self.revision(),changed=self.changed,accounts=creds)
@@ -134,14 +132,29 @@ class Console:
         self.changed=True
         return dict(revision=self.revision(),changed=True)
 
+    def appearance(self):
+        prefs={}
+        if self.prefs.is_file() and not self.prefs.is_symlink():
+            with suppress(Exception):
+                saved=json.loads(self.prefs.read_text('utf8'))
+                if isinstance(saved,dict):
+                    prefs={k:saved[k] for k in ('theme','locale','palette','depth') if k in saved}
+        return prefs
+
     async def execute(self,d):
         if self.view.closed or not isinstance(d,dict):raise UserError('请重新打开插件')
         op=d.get('op')
+        if op=='appearance':return self.appearance()
         if op=='catalog':return await self.catalog()
         if not self.view.learning and op in ('board_lookup','board_save','board_rule'):
             return await self.boards.run(d)
         if op=='preferences':
-            prefs=dict(theme=d.get('theme'),locale=d.get('locale'))
+            previous=self.appearance()
+            prefs=dict(theme=d.get('theme'),locale=d.get('locale'),
+                       palette=d.get('palette',previous.get('palette','lagoon')),
+                       depth=d.get('depth',previous.get('depth',False)))
+            if prefs['palette'] not in ('lagoon','cobalt','iris','coral','pine','ink') or type(prefs['depth']) is not bool:
+                raise UserError('请重新选择主题和立体效果')
             if prefs['theme'] not in ('auto','day','night') or prefs['locale'] not in ('zh','en'):raise ValueError
             tmp=self.prefs.with_suffix('.'+secrets.token_hex(6))
             tmp.write_text(json.dumps(prefs),encoding='utf8')

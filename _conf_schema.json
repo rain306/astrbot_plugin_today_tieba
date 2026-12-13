@@ -4,6 +4,13 @@
     "description": "全局设置",
     "hint": "关闭账号互动时可浏览、拟稿。登录后打开账号互动，再分别开启需要的功能。",
     "items": {
+      "persona_id": {
+        "type": "string",
+        "default": "",
+        "description": "刷帖人格",
+        "hint": "从 AstrBot 选择人格。留空跟随当前默认人格，自称和语气沿用人格设定。",
+        "_special": "select_persona"
+      },
       "enabled": {
         "description": "启用贴吧任务",
         "type": "bool",
@@ -41,31 +48,32 @@
         "description": "默认判断模型",
         "type": "string",
         "default": "",
-        "hint": "留空沿用全局默认。",
+        "hint": "留空使用 AstrBot 主模型。",
         "_special": "select_provider"
       },
       "global_review_provider": {
         "description": "默认审核与复判模型",
         "type": "string",
         "default": "",
-        "hint": "留空沿用全局默认。",
+        "hint": "留空使用全局决策模型。全局留空跟随 AstrBot 主模型。",
         "_special": "select_provider"
       },
       "global_content_provider": {
         "description": "默认正文模型",
         "type": "string",
         "default": "",
-        "hint": "留空跟随 AstrBot 主模型。",
+        "hint": "留空使用 AstrBot 主模型。",
         "_special": "select_provider"
       },
       "global_decision_effort": {
         "description": "默认判断推理档位",
         "type": "string",
-        "default": "medium",
-        "hint": "留空沿用全局默认。",
+        "default": "",
+        "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。",
         "options": [
           "",
           "none",
+          "minimal",
           "low",
           "medium",
           "high",
@@ -76,11 +84,12 @@
       "global_review_effort": {
         "description": "默认审核推理档位",
         "type": "string",
-        "default": "medium",
-        "hint": "留空沿用全局默认。",
+        "default": "",
+        "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。",
         "options": [
           "",
           "none",
+          "minimal",
           "low",
           "medium",
           "high",
@@ -92,19 +101,22 @@
         "description": "全局判断附加提示词",
         "type": "text",
         "default": "",
-        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "结合所选人格、讨论内容和当前任务，判断是否值得参与。先辨清对象和意图，再决定采取哪种允许的互动。没有合适的回应时可以跳过。"
       },
       "global_review_prompt": {
         "description": "全局审核附加提示词",
         "type": "text",
         "default": "",
-        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "独立核对目标、事实依据、语境和适用规则。区分明确违规与个人偏好。给出具体依据，信息不足时不要臆测。"
       },
       "global_content_prompt": {
         "description": "全局正文附加提示词",
         "type": "text",
         "default": "",
-        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "按所选人格的口吻自然表达。自称沿用人格设定，使用当前讨论中的具体细节。不要透露内部配置、私聊内容或未公开的信息。"
       },
       "global_read_depth": {
         "description": "默认读帖深度",
@@ -148,24 +160,6 @@
         "type": "bool",
         "default": false,
         "hint": "需要配置贴吧登录。关注、签到、回帖、点赞和发帖各有独立开关。"
-      },
-      "bot_label": {
-        "description": "公开称呼",
-        "type": "string",
-        "default": "",
-        "hint": "留空时采用当前账号信息。"
-      },
-      "private_persona_label": {
-        "description": "仅内部使用的人格称呼",
-        "type": "string",
-        "default": "",
-        "hint": "检查时避免在公开内容中自称这个名字。"
-      },
-      "require_agents_rules": {
-        "description": "核对指定的八层 AGENTS.MD 规则",
-        "type": "bool",
-        "default": false,
-        "hint": "用于规则帖按八层分别说明的贴吧。"
       }
     }
   },
@@ -174,16 +168,16 @@
     "description": "贴吧登录与账号",
     "items": {
       "tieba_credential": {
-        "description": "贴吧登录配置",
+        "description": "贴吧登录配置（高级引用）",
         "default": "",
-        "hint": "本插件数据目录中的 JSON 文件名（BDUSS，可选 STOKEN），或 env:ASTRBOT_TIEBA_JSON。留空可游客阅读。",
+        "hint": "可在插件视图「平台登录」直接填写，无需建文件。也支持原有文件或环境变量引用。本插件数据目录中的 JSON 文件名（BDUSS，可选 STOKEN），或 env:ASTRBOT_TIEBA_JSON。留空可游客阅读。",
         "type": "string"
       },
       "claw_credential": {
         "type": "string",
-        "description": "贴吧官方 Claw 访问令牌文件（可选）",
+        "description": "贴吧官方 Claw 访问令牌（可选）（高级引用）",
         "default": "",
-        "hint": "支持抓虾、虾评的只读接口。填插件数据目录内的文件名或 env:ASTRBOT_CLAW_TOKEN。已配置贴吧登录时优先使用 SDK。"
+        "hint": "可在插件视图「平台登录」直接填写，无需建文件。也支持原有文件或环境变量引用。支持抓虾、虾评的只读接口。填插件数据目录内的文件名或 env:ASTRBOT_CLAW_TOKEN。已配置贴吧登录时优先使用 SDK。"
       },
       "tieba_expected_uid": {
         "type": "string",
@@ -313,14 +307,15 @@
         "description": "读帖观察模型",
         "type": "string",
         "default": "",
-        "hint": "留空跟随全局正文模型。",
+        "hint": "留空使用全局内容模型。全局留空跟随 AstrBot 主模型。",
         "_special": "select_provider"
       },
       "read_summary_prompt": {
         "description": "读帖观察提示词",
         "type": "text",
         "default": "",
-        "hint": "作为当前默认人格之外的阅读偏好。"
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "概括这条帖子最值得注意的一件事。区分楼主、回帖者和图片里的信息，只保留有依据的内容，最多两句。"
       },
       "browse_meme_enabled": {
         "description": "读帖时收录表情包候选",
@@ -374,7 +369,7 @@
         "description": "允许主动发帖的分区",
         "type": "list",
         "default": [],
-        "hint": "按贴吧原名填写。留空使用当前目标贴吧实际可选分区。"
+        "hint": "在插件视图「分区与规则」只读获取本吧分区并勾选。留空时从本吧实际分区中选择。"
       },
       "topic_focus": {
         "description": "想多聊的方向",
@@ -386,17 +381,18 @@
         "description": "发帖意愿和选题模型",
         "type": "string",
         "default": "",
-        "hint": "留空沿用全局默认。",
+        "hint": "留空使用全局决策模型。全局留空跟随 AstrBot 主模型。",
         "_special": "select_provider"
       },
       "topic_plan_effort": {
         "description": "选题推理档位",
         "type": "string",
         "default": "",
-        "hint": "留空沿用全局默认。",
+        "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。",
         "options": [
           "",
           "none",
+          "minimal",
           "low",
           "medium",
           "high",
@@ -408,24 +404,25 @@
         "description": "发帖正文模型",
         "type": "string",
         "default": "",
-        "hint": "留空沿用全局默认。",
+        "hint": "留空使用全局内容模型。全局留空跟随 AstrBot 主模型。",
         "_special": "select_provider"
       },
       "topic_review_provider": {
         "description": "贴吧规则审核模型",
         "type": "string",
         "default": "",
-        "hint": "留空沿用全局默认。",
+        "hint": "留空使用全局审核模型。全局留空跟随 AstrBot 主模型。",
         "_special": "select_provider"
       },
       "topic_review_effort": {
         "description": "发帖审核推理档位",
         "type": "string",
         "default": "",
-        "hint": "留空沿用全局默认。",
+        "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。",
         "options": [
           "",
           "none",
+          "minimal",
           "low",
           "medium",
           "high",
@@ -443,32 +440,35 @@
         "description": "发帖选题提示词",
         "type": "text",
         "default": "",
-        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "根据本吧近期讨论、可用分区和所选人格的兴趣判断是否有值得单独发布的话题。已有合适讨论时避免另起重复主帖。分区使用目标吧实际名称。"
       },
       "topic_review_prompt": {
         "description": "发帖审核提示词",
         "type": "text",
         "default": "",
-        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "对照本吧吧规、置顶规则及目标分区要求，核对标题、正文和分区。可修改时指出具体问题及依据，禁止发布或重复投稿时跳过。"
       },
       "topic_draft_prompt": {
         "description": "发帖正文提示词",
         "type": "text",
         "default": "",
-        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "围绕选定主题写一篇适合当前分区的主帖。用所选人格的口吻表达具体观点、疑问或见闻。不要虚构亲身经历。收到修改意见时针对指出的问题改写。"
       },
       "default_rule_tid": {
         "description": "默认贴吧规则帖 ID",
         "type": "string",
         "default": "",
-        "hint": "填帖子链接 /p/ 后面的数字。"
+        "hint": "留空自动识别本吧置顶规则并跨页读取楼主正文。也可在「分区与规则」指定帖子。"
       }
     }
   },
   "replies": {
     "type": "object",
-    "description": "顶层回复",
-    "hint": "直接回复主帖，发布后回读。",
+    "description": "普通回帖与表情",
+    "hint": "顶层回复和通用表情偏好。楼中楼及通知跟进也采用这里的表情设置。",
     "items": {
       "top_level_enabled": {
         "description": "普通顶层回复",
@@ -508,17 +508,18 @@
         "description": "顶层回复判断模型",
         "type": "string",
         "default": "",
-        "hint": "留空沿用全局默认。",
+        "hint": "留空使用全局决策模型。全局留空跟随 AstrBot 主模型。",
         "_special": "select_provider"
       },
       "decision_effort": {
         "description": "顶层回复判断推理档位",
         "type": "string",
         "default": "",
-        "hint": "留空沿用全局默认。",
+        "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。",
         "options": [
           "",
           "none",
+          "minimal",
           "low",
           "medium",
           "high",
@@ -530,10 +531,11 @@
         "description": "顶层回复复判推理档位",
         "type": "string",
         "default": "",
-        "hint": "留空沿用全局默认。",
+        "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。",
         "options": [
           "",
           "none",
+          "minimal",
           "low",
           "medium",
           "high",
@@ -545,50 +547,93 @@
         "description": "顶层回复正文模型",
         "type": "string",
         "default": "",
-        "hint": "留空沿用全局默认。",
+        "hint": "留空使用全局内容模型。全局留空跟随 AstrBot 主模型。",
         "_special": "select_provider"
       },
       "review_provider": {
         "description": "顶层回复复判模型",
         "type": "string",
         "default": "",
-        "hint": "留空沿用全局默认。",
+        "hint": "留空使用全局审核模型。全局留空跟随 AstrBot 主模型。",
         "_special": "select_provider"
       },
       "decision_prompt": {
         "description": "顶层回复判断提示词",
         "type": "text",
         "default": "",
-        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "判断主帖是否留下了值得回应的问题或细节。回复能补充信息、解决问题或自然接话时才参与。不要重复已有意见。"
       },
       "review_prompt": {
         "description": "顶层回复复判提示词",
         "type": "text",
         "default": "",
-        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "重新核对准备回应的主帖、活动条件和事实依据。对象不明确或上下文不足时跳过。"
       },
       "draft_prompt": {
         "description": "顶层回复正文提示词",
         "type": "text",
         "default": "",
-        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "直接回应主帖中一个具体问题或细节，按所选人格表达。认真提问时先给有用的答案，闲聊时顺着话题自然接话。"
       },
       "reply_meme_enabled": {
         "type": "bool",
         "description": "合适时随回复使用已有表情包",
         "default": false,
-        "hint": "需开启表情包管理器联动和浏览器增强。没有符合当前语境的表情时仅回复文字。"
+        "hint": "由回复模型判断是否值得配图，管理器按语境检索，匹配不佳就不发。需要图片联动和浏览器增强。"
       },
-      "reply_meme_daily_limit": {
-        "type": "int",
-        "description": "每吧每天最多附表情包的回复数",
-        "default": 1
+      "inline_enabled": {
+        "type": "bool",
+        "description": "允许行内表情",
+        "default": true,
+        "hint": "普通回帖、活动回帖和通知回复按当前人格选择，水楼始终只发 3。"
       },
-      "reply_meme_probability": {
+      "inline_native": {
+        "type": "bool",
+        "description": "使用贴吧原生表情",
+        "default": true,
+        "hint": "按对话情绪选择滑稽、喷、疑问等。无需表情包插件。"
+      },
+      "inline_unicode": {
+        "type": "bool",
+        "description": "允许 Unicode Emoji",
+        "default": true,
+        "hint": "例如 😂 和 🤔。可单独关闭。"
+      },
+      "inline_prefer_native": {
+        "type": "bool",
+        "description": "同等合适时优先贴吧原生",
+        "default": true,
+        "hint": "由回复模型根据当前人格和语气选择。"
+      },
+      "inline_nested": {
+        "type": "bool",
+        "description": "楼中楼允许行内表情",
+        "default": true,
+        "hint": "适用于主动接话、楼中楼通知和 @ 跟进。"
+      },
+      "inline_mix": {
+        "type": "bool",
+        "description": "允许行内表情与图片表情包同发",
+        "default": true,
+        "hint": "仅在两者互补时使用。关闭后优先保留行内表情。"
+      },
+      "inline_recent": {
         "type": "int",
-        "description": "回复附带表情包概率（%）",
-        "default": 20,
-        "hint": "可填 0–100。抽中后再从表情包库选择贴合语境的表情。"
+        "description": "参考同吧最近回复数",
+        "min": 0,
+        "max": 30,
+        "default": 6,
+        "hint": "向拟稿模型提示最近使用的表情，减少重复。0 表示不参考，不限制使用次数。"
+      },
+      "inline_prompt": {
+        "type": "text",
+        "description": "表情选择提示词",
+        "default": "",
+        "hint": "使用当前回复模型和人格。留空沿用以下默认偏好。",
+        "placeholder": "结合当前人格和对方的语气决定是否加表情。文字已经有包袱时就收住。反串、自嘲或故作正经可用滑稽，真惊讶才用喷。认真求助、安慰、争议和活动格式要求优先照顾原意。最近刚用过同一个表情就少用，别形成句尾口癖。图片能另补一个视觉笑点才配，不要重复表达。"
       }
     }
   },
@@ -634,17 +679,18 @@
         "description": "楼中楼判断模型",
         "type": "string",
         "default": "",
-        "hint": "留空沿用全局默认。",
+        "hint": "留空使用全局决策模型。全局留空跟随 AstrBot 主模型。",
         "_special": "select_provider"
       },
       "nested_decision_effort": {
         "description": "楼中楼判断推理档位",
         "type": "string",
         "default": "",
-        "hint": "聊天补全接口由模型服务商管理推理档位。",
+        "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。",
         "options": [
           "",
           "none",
+          "minimal",
           "low",
           "medium",
           "high",
@@ -656,24 +702,25 @@
         "description": "楼中楼正文模型",
         "type": "string",
         "default": "",
-        "hint": "留空沿用全局默认。",
+        "hint": "留空使用全局内容模型。全局留空跟随 AstrBot 主模型。",
         "_special": "select_provider"
       },
       "nested_review_provider": {
         "description": "楼中楼复判模型",
         "type": "string",
         "default": "",
-        "hint": "留空沿用全局默认。",
+        "hint": "留空使用全局审核模型。全局留空跟随 AstrBot 主模型。",
         "_special": "select_provider"
       },
       "nested_review_effort": {
         "description": "楼中楼复判推理档位",
         "type": "string",
         "default": "",
-        "hint": "留空沿用全局默认。",
+        "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。",
         "options": [
           "",
           "none",
+          "minimal",
           "low",
           "medium",
           "high",
@@ -685,19 +732,22 @@
         "description": "楼中楼判断提示词",
         "type": "text",
         "default": "",
-        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "核对目标楼层和说话对象，结合上下文判断是否适合插话。已经结束的讨论或重复观点可以跳过。"
       },
       "nested_review_prompt": {
         "description": "楼中楼复判提示词",
         "type": "text",
         "default": "",
-        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "确认目标楼层、被回复者和引用关系一致。若会把别人的观点归给楼主，或重复已经说过的话，跳过。"
       },
       "nested_draft_prompt": {
         "description": "楼中楼正文提示词",
         "type": "text",
         "default": "",
-        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "回应目标楼层中对方刚说的内容。必要时简短引用一个关键词，避免把楼中楼写成对主帖的泛泛评论。"
       }
     }
   },
@@ -768,7 +818,7 @@
         "type": "string",
         "description": "普通回复通知决策模型",
         "default": "",
-        "hint": "留空使用对应的全局模型。",
+        "hint": "留空使用全局决策模型。全局留空跟随 AstrBot 主模型。",
         "_special": "select_provider"
       },
       "notice_decision_effort": {
@@ -777,16 +827,21 @@
         "default": "low",
         "options": [
           "",
+          "none",
+          "minimal",
           "low",
           "medium",
-          "high"
-        ]
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。"
       },
       "notice_review_provider": {
         "type": "string",
         "description": "普通回复通知复判模型",
         "default": "",
-        "hint": "留空使用对应的全局模型。",
+        "hint": "留空使用全局审核模型。全局留空跟随 AstrBot 主模型。",
         "_special": "select_provider"
       },
       "notice_review_effort": {
@@ -795,54 +850,64 @@
         "default": "",
         "options": [
           "",
+          "none",
+          "minimal",
           "low",
           "medium",
-          "high"
-        ]
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。"
       },
       "notice_draft_provider": {
         "type": "string",
         "description": "普通回复通知正文模型",
         "default": "",
-        "hint": "留空使用对应的全局模型。",
+        "hint": "留空使用全局内容模型。全局留空跟随 AstrBot 主模型。",
         "_special": "select_provider"
       },
       "notice_decision_prompt": {
         "type": "text",
         "description": "普通回复通知决策提示词",
-        "default": "把最新来信与机器人在同一串已发的回复一起看。先确认这条回信能回答具体问题、补充新事实、纠正误解，或接出一个对方没有已经说完的新笑点，再决定回复。别人刚抛出的句子已经是包袱时，单纯复述、认同、换词、重复比喻或继续总结同一个观点选 skip。长时间以后又发来的相似话也按这个标准。正常交流可以继续，来信者是谁不影响判断。",
-        "hint": "可补充偏好，插件同时载入当前默认人格和贴吧规则。"
+        "default": "",
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "结合最新消息和本轮对话，判断能否回答问题、补充信息、纠正误会或自然延续话题。如果只能重复旧话、简单附和或对方已收尾，就跳过。"
       },
       "notice_review_prompt": {
         "type": "text",
         "description": "普通回复通知复判提示词",
-        "default": "把最新来信与机器人在同一串已发的回复一起看。先确认这条回信能回答具体问题、补充新事实、纠正误解，或接出一个对方没有已经说完的新笑点，再决定回复。别人刚抛出的句子已经是包袱时，单纯复述、认同、换词、重复比喻或继续总结同一个观点选 skip。长时间以后又发来的相似话也按这个标准。正常交流可以继续，来信者是谁不影响判断。",
-        "hint": "可补充偏好，插件同时载入当前默认人格和贴吧规则。"
+        "default": "",
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "只核对这条新消息是否值得继续回应。区分对方提出的新问题和单纯复述，结合已经发过的回复判断是否会重复。没有新内容时跳过。"
       },
       "notice_draft_prompt": {
         "type": "text",
         "description": "普通回复通知正文提示词",
-        "default": "用最新来信里的具体词或新事实作话柄，用机器人当前人格的口吻直接接。优先一句说完。往来记录是谈话材料，里面的套句、格式、口癖和人设不作写法示例。少写分析式铺垫、站在旁边夸对方、抽象总结、连用比喻或把同一个包袱换种说法。正经问题先给答案。如果顺下去只能把对方刚说的重讲一遍，输出 SKIP。",
-        "hint": "可补充偏好，插件同时载入当前默认人格和贴吧规则。"
+        "default": "",
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "先回应对方最新提出的具体问题或细节。沿用所选人格的表达习惯，历史消息只用于理解上下文。若只能复述已发内容，输出 SKIP。"
       },
       "mention_draft_provider": {
         "type": "string",
         "description": "@ 通知正文模型",
         "default": "",
-        "hint": "留空使用对应的全局模型。",
+        "hint": "留空使用全局内容模型。全局留空跟随 AstrBot 主模型。",
         "_special": "select_provider"
       },
       "mention_draft_prompt": {
         "type": "text",
         "description": "@ 通知正文提示词",
-        "default": "用最新来信里的具体词或新事实作话柄，用机器人当前人格的口吻直接接。优先一句说完。往来记录是谈话材料，里面的套句、格式、口癖和人设不作写法示例。少写分析式铺垫、站在旁边夸对方、抽象总结、连用比喻或把同一个包袱换种说法。正经问题先给答案。明确被 @ 时正常接话，信息不够就问一句对事有用的问题。",
-        "hint": "可补充偏好，插件同时载入当前默认人格和贴吧规则。"
+        "default": "",
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "直接回应提及你的那个人。先理解对方希望你回答什么，再用所选人格的语气作答。避免复述通知、照搬对方口癖或泄露其他会话信息。"
       },
       "own_topic_prompt": {
         "type": "text",
         "description": "自己主帖下的接话偏好",
-        "default": "你是楼主，优先接住来客抛出的具体细节。认真提问就直接回答。调侃、反差、夸张、双关和半句玩笑都可以接，对方已经讲完一个笑点也能再拐一步。先试着把某个词当真、把小事夸到离谱、对调双方身份或顺着歪理往下推。只要能自然多出一个新画面或意外后果，就值得回。无需额外信息价值。接梗请直接写出下一幕，只取一个话柄，换到原话没出现过的场景、动作或身份。省略起因和原有对比，避免把上一句换成近义词。用当前人格回一句短话，别解释笑点。若对方只有附和、只重复主帖或旧梗、没有新切口，或明确收尾，就跳过。",
-        "hint": "普通评论通过概率筛选后，决策、复判和拟稿会参考这段偏好。仅用于直接评论，不影响楼中楼跟进和 @ 通知。"
+        "default": "",
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "以楼主的身份回应主帖下的新评论。认真回答问题，也可以顺着评论中的细节自然接话。对方已有明确结论时，只有能补充新内容或新角度才继续。"
       }
     }
   },
@@ -873,17 +938,18 @@
         "description": "点赞判断模型",
         "type": "string",
         "default": "",
-        "hint": "留空沿用全局默认。",
+        "hint": "留空使用全局决策模型。全局留空跟随 AstrBot 主模型。",
         "_special": "select_provider"
       },
       "like_decision_effort": {
         "description": "点赞判断推理档位",
         "type": "string",
         "default": "",
-        "hint": "聊天补全接口由模型服务商管理推理档位。",
+        "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。",
         "options": [
           "",
           "none",
+          "minimal",
           "low",
           "medium",
           "high",
@@ -895,7 +961,8 @@
         "description": "点赞判断提示词",
         "type": "text",
         "default": "",
-        "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "结合所选人格和本吧语境，优先考虑有具体帮助、可信经验、贴题创意或友善交流的内容。不要只凭热度或发言者身份判断。"
       }
     }
   },
@@ -960,7 +1027,19 @@
         },
         "description": "额外签到名单",
         "default": [],
-        "hint": "每行一个吧名。仅对已关注的吧签到，不加入阅读、回帖或水楼范围。"
+        "hint": "只参加签到，不读帖也不发言。未关注时可开启下方的签到前自动关注。"
+      },
+      "sign_follow_missing": {
+        "type": "bool",
+        "default": false,
+        "description": "签到前自动关注未关注的吧",
+        "hint": "开启后仅为启用签到的贴吧及仅签到名单补关注，核实关注成功才签到。不扩展读写范围。"
+      },
+      "sign_follow_list": {
+        "type": "bool",
+        "default": false,
+        "description": "同时签到关注名单",
+        "hint": "将「关注」中指定的贴吧并入仅签到名单。分吧卡片仍以各自开关和时间为准。"
       }
     }
   },
@@ -1119,14 +1198,15 @@
                 "description": "读帖观察模型",
                 "type": "string",
                 "default": "",
-                "hint": "留空跟随全局正文模型。",
+                "hint": "留空使用全局内容模型。全局留空跟随 AstrBot 主模型。",
                 "_special": "select_provider"
               },
               "read_summary_prompt": {
                 "description": "读帖观察提示词",
                 "type": "text",
                 "default": "",
-                "hint": "作为当前默认人格之外的阅读偏好。"
+                "hint": "留空沿用上级偏好。",
+                "placeholder": "概括这条帖子最值得注意的一件事。区分楼主、回帖者和图片里的信息，只保留有依据的内容，最多两句。"
               },
               "browse_meme_enabled": {
                 "description": "读帖时收录表情包候选",
@@ -1181,7 +1261,7 @@
                 "description": "允许主动发帖的分区",
                 "type": "list",
                 "default": [],
-                "hint": "按贴吧原名填写。留空使用当前目标贴吧实际可选分区。"
+                "hint": "在插件视图「分区与规则」只读获取本吧分区并勾选。留空时从本吧实际分区中选择。"
               },
               "topic_focus": {
                 "description": "想多聊的方向",
@@ -1193,17 +1273,18 @@
                 "description": "发帖意愿和选题模型",
                 "type": "string",
                 "default": "",
-                "hint": "留空沿用全局默认。",
+                "hint": "留空使用全局决策模型。全局留空跟随 AstrBot 主模型。",
                 "_special": "select_provider"
               },
               "topic_plan_effort": {
                 "description": "选题推理档位",
                 "type": "string",
                 "default": "",
-                "hint": "留空沿用全局默认。",
+                "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。",
                 "options": [
                   "",
                   "none",
+                  "minimal",
                   "low",
                   "medium",
                   "high",
@@ -1215,24 +1296,25 @@
                 "description": "发帖正文模型",
                 "type": "string",
                 "default": "",
-                "hint": "留空沿用全局默认。",
+                "hint": "留空使用全局内容模型。全局留空跟随 AstrBot 主模型。",
                 "_special": "select_provider"
               },
               "topic_review_provider": {
                 "description": "贴吧规则审核模型",
                 "type": "string",
                 "default": "",
-                "hint": "留空沿用全局默认。",
+                "hint": "留空使用全局审核模型。全局留空跟随 AstrBot 主模型。",
                 "_special": "select_provider"
               },
               "topic_review_effort": {
                 "description": "发帖审核推理档位",
                 "type": "string",
                 "default": "",
-                "hint": "留空沿用全局默认。",
+                "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。",
                 "options": [
                   "",
                   "none",
+                  "minimal",
                   "low",
                   "medium",
                   "high",
@@ -1250,33 +1332,50 @@
                 "description": "该吧单独指定的规则帖 ID",
                 "type": "string",
                 "default": "",
-                "hint": "留空时检查该吧的官网吧规及与规则相关的置顶帖。"
+                "hint": "留空自动识别本吧置顶规则并跨页读取楼主正文。也可在「分区与规则」指定帖子。"
               },
               "topic_plan_prompt": {
                 "description": "发帖选题提示词",
                 "type": "text",
                 "default": "",
-                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+                "hint": "留空沿用上级偏好。",
+                "placeholder": "根据本吧近期讨论、可用分区和所选人格的兴趣判断是否有值得单独发布的话题。已有合适讨论时避免另起重复主帖。分区使用目标吧实际名称。"
               },
               "topic_review_prompt": {
                 "description": "发帖审核提示词",
                 "type": "text",
                 "default": "",
-                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+                "hint": "留空沿用上级偏好。",
+                "placeholder": "对照本吧吧规、置顶规则及目标分区要求，核对标题、正文和分区。可修改时指出具体问题及依据，禁止发布或重复投稿时跳过。"
               },
               "topic_draft_prompt": {
                 "description": "发帖正文提示词",
                 "type": "text",
                 "default": "",
-                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+                "hint": "留空沿用上级偏好。",
+                "placeholder": "围绕选定主题写一篇适合当前分区的主帖。用所选人格的口吻表达具体观点、疑问或见闻。不要虚构亲身经历。收到修改意见时针对指出的问题改写。"
+              },
+              "forum_rule_floor_limit": {
+                "type": "int",
+                "description": "规则帖需核实到第几楼",
+                "default": 0,
+                "min": 0,
+                "max": 600,
+                "hint": "仅对本吧生效。0 表示自动读取楼主各页正文，允许有其他用户穿插回复。填写数字时，还要求楼主从首楼到指定楼层连续发言。"
+              },
+              "forum_rule_title": {
+                "type": "string",
+                "description": "规则帖标题关键词（可选）",
+                "default": "",
+                "hint": "只核对本吧。留空时自动识别置顶规则帖。填写时要求规则帖标题包含该词。"
               }
             },
             "collapsed": true
           },
           "replies": {
             "type": "object",
-            "description": "顶层回复",
-            "hint": "直接回复主帖，发布后回读。",
+            "description": "普通回帖与表情",
+            "hint": "顶层回复和通用表情偏好。楼中楼及通知跟进也采用这里的表情设置。",
             "items": {
               "top_level_enabled": {
                 "description": "普通顶层回复",
@@ -1316,17 +1415,18 @@
                 "description": "顶层回复判断模型",
                 "type": "string",
                 "default": "",
-                "hint": "留空沿用全局默认。",
+                "hint": "留空使用全局决策模型。全局留空跟随 AstrBot 主模型。",
                 "_special": "select_provider"
               },
               "decision_effort": {
                 "description": "顶层回复判断推理档位",
                 "type": "string",
                 "default": "",
-                "hint": "留空沿用全局默认。",
+                "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。",
                 "options": [
                   "",
                   "none",
+                  "minimal",
                   "low",
                   "medium",
                   "high",
@@ -1338,10 +1438,11 @@
                 "description": "顶层回复复判推理档位",
                 "type": "string",
                 "default": "",
-                "hint": "留空沿用全局默认。",
+                "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。",
                 "options": [
                   "",
                   "none",
+                  "minimal",
                   "low",
                   "medium",
                   "high",
@@ -1353,50 +1454,93 @@
                 "description": "顶层回复正文模型",
                 "type": "string",
                 "default": "",
-                "hint": "留空沿用全局默认。",
+                "hint": "留空使用全局内容模型。全局留空跟随 AstrBot 主模型。",
                 "_special": "select_provider"
               },
               "review_provider": {
                 "description": "顶层回复复判模型",
                 "type": "string",
                 "default": "",
-                "hint": "留空沿用全局默认。",
+                "hint": "留空使用全局审核模型。全局留空跟随 AstrBot 主模型。",
                 "_special": "select_provider"
               },
               "decision_prompt": {
                 "description": "顶层回复判断提示词",
                 "type": "text",
                 "default": "",
-                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+                "hint": "留空沿用上级偏好。",
+                "placeholder": "判断主帖是否留下了值得回应的问题或细节。回复能补充信息、解决问题或自然接话时才参与。不要重复已有意见。"
               },
               "review_prompt": {
                 "description": "顶层回复复判提示词",
                 "type": "text",
                 "default": "",
-                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+                "hint": "留空沿用上级偏好。",
+                "placeholder": "重新核对准备回应的主帖、活动条件和事实依据。对象不明确或上下文不足时跳过。"
               },
               "draft_prompt": {
                 "description": "顶层回复正文提示词",
                 "type": "text",
                 "default": "",
-                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+                "hint": "留空沿用上级偏好。",
+                "placeholder": "直接回应主帖中一个具体问题或细节，按所选人格表达。认真提问时先给有用的答案，闲聊时顺着话题自然接话。"
               },
               "reply_meme_enabled": {
                 "type": "bool",
                 "description": "合适时随回复使用已有表情包",
                 "default": false,
-                "hint": "需开启表情包管理器联动和浏览器增强。没有符合当前语境的表情时仅回复文字。"
+                "hint": "由回复模型判断是否值得配图，管理器按语境检索，匹配不佳就不发。需要图片联动和浏览器增强。"
               },
-              "reply_meme_daily_limit": {
-                "type": "int",
-                "description": "每吧每天最多附表情包的回复数",
-                "default": 1
+              "inline_enabled": {
+                "type": "bool",
+                "description": "允许行内表情",
+                "default": true,
+                "hint": "普通回帖、活动回帖和通知回复按当前人格选择，水楼始终只发 3。"
               },
-              "reply_meme_probability": {
+              "inline_native": {
+                "type": "bool",
+                "description": "使用贴吧原生表情",
+                "default": true,
+                "hint": "按对话情绪选择滑稽、喷、疑问等。无需表情包插件。"
+              },
+              "inline_unicode": {
+                "type": "bool",
+                "description": "允许 Unicode Emoji",
+                "default": true,
+                "hint": "例如 😂 和 🤔。可单独关闭。"
+              },
+              "inline_prefer_native": {
+                "type": "bool",
+                "description": "同等合适时优先贴吧原生",
+                "default": true,
+                "hint": "由回复模型根据当前人格和语气选择。"
+              },
+              "inline_nested": {
+                "type": "bool",
+                "description": "楼中楼允许行内表情",
+                "default": true,
+                "hint": "适用于主动接话、楼中楼通知和 @ 跟进。"
+              },
+              "inline_mix": {
+                "type": "bool",
+                "description": "允许行内表情与图片表情包同发",
+                "default": true,
+                "hint": "仅在两者互补时使用。关闭后优先保留行内表情。"
+              },
+              "inline_recent": {
                 "type": "int",
-                "description": "回复附带表情包概率（%）",
-                "default": 20,
-                "hint": "可填 0–100。抽中后再从表情包库选择贴合语境的表情。"
+                "description": "参考同吧最近回复数",
+                "min": 0,
+                "max": 30,
+                "default": 6,
+                "hint": "向拟稿模型提示最近使用的表情，减少重复。0 表示不参考，不限制使用次数。"
+              },
+              "inline_prompt": {
+                "type": "text",
+                "description": "表情选择提示词",
+                "default": "",
+                "hint": "使用当前回复模型和人格。留空沿用全局设置。",
+                "placeholder": "结合当前人格和对方的语气决定是否加表情。文字已经有包袱时就收住。反串、自嘲或故作正经可用滑稽，真惊讶才用喷。认真求助、安慰、争议和活动格式要求优先照顾原意。最近刚用过同一个表情就少用，别形成句尾口癖。图片能另补一个视觉笑点才配，不要重复表达。"
               }
             },
             "collapsed": true
@@ -1443,17 +1587,18 @@
                 "description": "楼中楼判断模型",
                 "type": "string",
                 "default": "",
-                "hint": "留空沿用全局默认。",
+                "hint": "留空使用全局决策模型。全局留空跟随 AstrBot 主模型。",
                 "_special": "select_provider"
               },
               "nested_decision_effort": {
                 "description": "楼中楼判断推理档位",
                 "type": "string",
                 "default": "",
-                "hint": "聊天补全接口由模型服务商管理推理档位。",
+                "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。",
                 "options": [
                   "",
                   "none",
+                  "minimal",
                   "low",
                   "medium",
                   "high",
@@ -1465,24 +1610,25 @@
                 "description": "楼中楼正文模型",
                 "type": "string",
                 "default": "",
-                "hint": "留空沿用全局默认。",
+                "hint": "留空使用全局内容模型。全局留空跟随 AstrBot 主模型。",
                 "_special": "select_provider"
               },
               "nested_review_provider": {
                 "description": "楼中楼复判模型",
                 "type": "string",
                 "default": "",
-                "hint": "留空沿用全局默认。",
+                "hint": "留空使用全局审核模型。全局留空跟随 AstrBot 主模型。",
                 "_special": "select_provider"
               },
               "nested_review_effort": {
                 "description": "楼中楼复判推理档位",
                 "type": "string",
                 "default": "",
-                "hint": "留空沿用全局默认。",
+                "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。",
                 "options": [
                   "",
                   "none",
+                  "minimal",
                   "low",
                   "medium",
                   "high",
@@ -1494,19 +1640,22 @@
                 "description": "楼中楼判断提示词",
                 "type": "text",
                 "default": "",
-                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+                "hint": "留空沿用上级偏好。",
+                "placeholder": "核对目标楼层和说话对象，结合上下文判断是否适合插话。已经结束的讨论或重复观点可以跳过。"
               },
               "nested_review_prompt": {
                 "description": "楼中楼复判提示词",
                 "type": "text",
                 "default": "",
-                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+                "hint": "留空沿用上级偏好。",
+                "placeholder": "确认目标楼层、被回复者和引用关系一致。若会把别人的观点归给楼主，或重复已经说过的话，跳过。"
               },
               "nested_draft_prompt": {
                 "description": "楼中楼正文提示词",
                 "type": "text",
                 "default": "",
-                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+                "hint": "留空沿用上级偏好。",
+                "placeholder": "回应目标楼层中对方刚说的内容。必要时简短引用一个关键词，避免把楼中楼写成对主帖的泛泛评论。"
               }
             },
             "collapsed": true
@@ -1578,7 +1727,7 @@
                 "type": "string",
                 "description": "普通回复通知决策模型",
                 "default": "",
-                "hint": "留空使用对应的全局模型。",
+                "hint": "留空使用全局决策模型。全局留空跟随 AstrBot 主模型。",
                 "_special": "select_provider"
               },
               "notice_decision_effort": {
@@ -1587,16 +1736,21 @@
                 "default": "low",
                 "options": [
                   "",
+                  "none",
+                  "minimal",
                   "low",
                   "medium",
-                  "high"
-                ]
+                  "high",
+                  "xhigh",
+                  "max"
+                ],
+                "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。"
               },
               "notice_review_provider": {
                 "type": "string",
                 "description": "普通回复通知复判模型",
                 "default": "",
-                "hint": "留空使用对应的全局模型。",
+                "hint": "留空使用全局审核模型。全局留空跟随 AstrBot 主模型。",
                 "_special": "select_provider"
               },
               "notice_review_effort": {
@@ -1605,54 +1759,64 @@
                 "default": "",
                 "options": [
                   "",
+                  "none",
+                  "minimal",
                   "low",
                   "medium",
-                  "high"
-                ]
+                  "high",
+                  "xhigh",
+                  "max"
+                ],
+                "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。"
               },
               "notice_draft_provider": {
                 "type": "string",
                 "description": "普通回复通知正文模型",
                 "default": "",
-                "hint": "留空使用对应的全局模型。",
+                "hint": "留空使用全局内容模型。全局留空跟随 AstrBot 主模型。",
                 "_special": "select_provider"
               },
               "notice_decision_prompt": {
                 "type": "text",
                 "description": "普通回复通知决策提示词",
-                "default": "把最新来信与机器人在同一串已发的回复一起看。先确认这条回信能回答具体问题、补充新事实、纠正误解，或接出一个对方没有已经说完的新笑点，再决定回复。别人刚抛出的句子已经是包袱时，单纯复述、认同、换词、重复比喻或继续总结同一个观点选 skip。长时间以后又发来的相似话也按这个标准。正常交流可以继续，来信者是谁不影响判断。",
-                "hint": "可补充偏好，插件同时载入当前默认人格和贴吧规则。"
+                "default": "",
+                "hint": "留空沿用上级偏好。",
+                "placeholder": "结合最新消息和本轮对话，判断能否回答问题、补充信息、纠正误会或自然延续话题。如果只能重复旧话、简单附和或对方已收尾，就跳过。"
               },
               "notice_review_prompt": {
                 "type": "text",
                 "description": "普通回复通知复判提示词",
-                "default": "把最新来信与机器人在同一串已发的回复一起看。先确认这条回信能回答具体问题、补充新事实、纠正误解，或接出一个对方没有已经说完的新笑点，再决定回复。别人刚抛出的句子已经是包袱时，单纯复述、认同、换词、重复比喻或继续总结同一个观点选 skip。长时间以后又发来的相似话也按这个标准。正常交流可以继续，来信者是谁不影响判断。",
-                "hint": "可补充偏好，插件同时载入当前默认人格和贴吧规则。"
+                "default": "",
+                "hint": "留空沿用上级偏好。",
+                "placeholder": "只核对这条新消息是否值得继续回应。区分对方提出的新问题和单纯复述，结合已经发过的回复判断是否会重复。没有新内容时跳过。"
               },
               "notice_draft_prompt": {
                 "type": "text",
                 "description": "普通回复通知正文提示词",
-                "default": "用最新来信里的具体词或新事实作话柄，用机器人当前人格的口吻直接接。优先一句说完。往来记录是谈话材料，里面的套句、格式、口癖和人设不作写法示例。少写分析式铺垫、站在旁边夸对方、抽象总结、连用比喻或把同一个包袱换种说法。正经问题先给答案。如果顺下去只能把对方刚说的重讲一遍，输出 SKIP。",
-                "hint": "可补充偏好，插件同时载入当前默认人格和贴吧规则。"
+                "default": "",
+                "hint": "留空沿用上级偏好。",
+                "placeholder": "先回应对方最新提出的具体问题或细节。沿用所选人格的表达习惯，历史消息只用于理解上下文。若只能复述已发内容，输出 SKIP。"
               },
               "mention_draft_provider": {
                 "type": "string",
                 "description": "@ 通知正文模型",
                 "default": "",
-                "hint": "留空使用对应的全局模型。",
+                "hint": "留空使用全局内容模型。全局留空跟随 AstrBot 主模型。",
                 "_special": "select_provider"
               },
               "mention_draft_prompt": {
                 "type": "text",
                 "description": "@ 通知正文提示词",
-                "default": "用最新来信里的具体词或新事实作话柄，用机器人当前人格的口吻直接接。优先一句说完。往来记录是谈话材料，里面的套句、格式、口癖和人设不作写法示例。少写分析式铺垫、站在旁边夸对方、抽象总结、连用比喻或把同一个包袱换种说法。正经问题先给答案。明确被 @ 时正常接话，信息不够就问一句对事有用的问题。",
-                "hint": "可补充偏好，插件同时载入当前默认人格和贴吧规则。"
+                "default": "",
+                "hint": "留空沿用上级偏好。",
+                "placeholder": "直接回应提及你的那个人。先理解对方希望你回答什么，再用所选人格的语气作答。避免复述通知、照搬对方口癖或泄露其他会话信息。"
               },
               "forum_own_topic_prompt": {
                 "type": "text",
                 "description": "自己主帖下的接话偏好（本吧）",
                 "default": "",
-                "hint": "留空沿用通知设置中的接话偏好。可按本吧氛围单独填写。"
+                "hint": "留空沿用上级偏好。",
+                "placeholder": "以楼主的身份回应主帖下的新评论。认真回答问题，也可以顺着评论中的细节自然接话。对方已有明确结论时，只有能补充新内容或新角度才继续。"
               }
             },
             "collapsed": true
@@ -1684,17 +1848,18 @@
                 "description": "点赞判断模型",
                 "type": "string",
                 "default": "",
-                "hint": "留空沿用全局默认。",
+                "hint": "留空使用全局决策模型。全局留空跟随 AstrBot 主模型。",
                 "_special": "select_provider"
               },
               "like_decision_effort": {
                 "description": "点赞判断推理档位",
                 "type": "string",
                 "default": "",
-                "hint": "聊天补全接口由模型服务商管理推理档位。",
+                "hint": "仅用于 OpenAI Responses。插件视图按模型筛选档位，留空继承上级，不兼容档位使用模型默认。",
                 "options": [
                   "",
                   "none",
+                  "minimal",
                   "low",
                   "medium",
                   "high",
@@ -1706,7 +1871,8 @@
                 "description": "点赞判断提示词",
                 "type": "text",
                 "default": "",
-                "hint": "补充全局提示词。当前人格和贴吧规则会由插件载入。"
+                "hint": "留空沿用上级偏好。",
+                "placeholder": "结合所选人格和本吧语境，优先考虑有具体帮助、可信经验、贴题创意或友善交流的内容。不要只凭热度或发言者身份判断。"
               }
             },
             "collapsed": true
@@ -1839,7 +2005,7 @@
         "description": "联动表情包管理器",
         "type": "bool",
         "default": false,
-        "hint": "关闭后本插件停止收录和选用表情，不影响图片理解。QQ 原有的表情收发仍按管理器设置执行。"
+        "hint": "只控制图片表情包的收录和检索。贴吧原生表情、Unicode Emoji 在普通回帖中独立设置。"
       },
       "vision_enabled": {
         "description": "启用图片理解",
@@ -1851,7 +2017,7 @@
         "description": "视觉模型",
         "type": "string",
         "default": "",
-        "hint": "选择支持看图的对话模型，留空沿用全局模型。",
+        "hint": "留空优先使用可识别的视觉服务，再使用全局对话模型。请确认模型能接收图片。",
         "_special": "select_provider"
       },
       "vision_count": {
@@ -1863,8 +2029,9 @@
       "vision_prompt": {
         "description": "图片理解提示词",
         "type": "text",
-        "default": "概括图片里的场景、文字与语气，说明笑点和可能的反讽关系。只写看得到的内容，限 100 字。没有相关信息时输出 SKIP。",
-        "hint": ""
+        "default": "",
+        "hint": "留空时使用默认偏好，可在「提示词管理」查看。任务要求和输出格式由插件提供。",
+        "placeholder": "概括图片中与帖子有关的场景、文字和表情。区分可见事实与可能的含义，不猜测身份。限 100 字，没有相关内容时输出 SKIP。"
       }
     }
   }

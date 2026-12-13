@@ -32,8 +32,12 @@ class TodayTieba(Star):
     def __init__(self, context: Context, config: AstrBotConfig):
         super().__init__(context)
         self.raw_config=config
-        self.config = dict(config)
-        for value in config.values():
+        from .routes import default_prompts
+        import json
+        resolved=default_prompts(config,json.loads(Path(__file__).with_name('_conf_schema.json').read_text('utf8')))
+        self.resolved_config=resolved
+        self.config = dict(resolved)
+        for value in resolved.values():
             if isinstance(value, dict):
                 self.config.update(value)
         self.runtime = Path(StarTools.get_data_dir("astrbot_plugin_today_tieba"))
@@ -318,6 +322,10 @@ class TodayTieba(Star):
 
     async def initialize(self):
         from .dashboard import Dashboard
+        if not self.config.get('vision_provider'):
+            from .routes import media_defaults,ident
+            try:self.config['vision_provider']=media_defaults(self.context,ident(await self.context.get_using_provider_async()))['vision_provider']
+            except Exception:pass
         self.overview=Dashboard(self,"astrbot_plugin_today_tieba")
         from .meme_bridge import Integration
         self.media=Integration(self)
@@ -344,5 +352,3 @@ class TodayTieba(Star):
             self.queue_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await self.queue_task
-
-

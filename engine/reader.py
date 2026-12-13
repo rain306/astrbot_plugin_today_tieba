@@ -12,6 +12,7 @@ from urllib.parse import quote, urlsplit
 from urllib.request import urlopen
 
 from aiotieba import Client
+from inline_faces import fragments
 from aiotieba.enums import CommentSortType, PostSortType
 
 
@@ -46,7 +47,7 @@ def check(response, board, tid):
 def post_info(post):
     return {
         "pid": str(post.pid), "author_id": str(post.author_id), "floor": int(post.floor),
-        "text": post.text.strip()[:450], "images": reader.sdk_images(post), "created": int(post.create_time),
+        "text": post.text.strip()[:450], "inline_faces":fragments(post), "images": reader.sdk_images(post), "created": int(post.create_time),
         "name": str(getattr(post.user, "show_name", "") or getattr(post.user, "nick_name", ""))[:120],
     }
 
@@ -81,26 +82,14 @@ async def thread_sdk(client, board, tid):
     images = reader.sdk_images(head) or reader.sdk_images(result.thread)
     if not content and not images:
         raise ValueError("贴吧 SDK 未返回主帖正文")
-    return {"tid": tid, "title": title, "forum": board, "text": content[:4200], "images": images,
+    return {"tid": tid, "title": title, "forum": board, "text": content[:4200], "images": images, "inline_faces":fragments(head),
             "author_id": str(head.author_id) if head else None,
             "url": "https://tieba.baidu.com/p/" + tid}
 
 
 async def rule_thread_sdk(client, board, tid):
-    result = await client.get_posts(int(tid), pn=1, rn=24, sort=PostSortType.ASC)
-    check(result, board, tid)
-    floors = [row for row in result.objs if str(row.tid) == tid]
-    first = next((row for row in floors if row.floor == 1 and row.author_id), None)
-    if first is None:
-        raise ValueError("贴吧规则帖首楼无法核实")
-    fragments = [{"floor": row.floor, "text": row.text.strip()[:2600]}
-                 for row in floors if row.author_id == first.author_id and row.text.strip()]
-    if not fragments:
-        raise ValueError("贴吧规则帖没有可读正文")
-    return {"tid": tid, "forum": board, "title": result.thread.title.strip(),
-            "floors": sorted(fragments, key=lambda row: row["floor"]),
-            "url": "https://tieba.baidu.com/p/" + tid}
-
+    rules=importlib.import_module(module.__name__ + ".board_info")
+    return await rules.author_rules(client,board,tid)
 
 async def invoke(method, args, bduss=""):
     if method not in PARAMETERS or tuple(sorted(args)) != tuple(sorted(PARAMETERS[method])):
@@ -115,7 +104,7 @@ async def invoke(method, args, bduss=""):
         item = await reader.read_thread("https://tieba.baidu.com/p/" + tid, [board])
         return {"tid": str(item.thread_id), "title": item.title, "forum": item.forum,
                 "text": item.text[:2200], "url": item.url, "images": item.images}
-    async with asyncio.timeout(20), Client(BDUSS=bduss, try_ws=False) as client:
+    async with asyncio.timeout(35 if method=="tieba_rule_thread" else 20), Client(BDUSS=bduss, try_ws=False) as client:
         if method == "tieba_list":
             return await list_forum_sdk(client, board)
         if method == "tieba_thread":
@@ -150,5 +139,3 @@ async def invoke(method, args, bduss=""):
         if str(result.post.pid) != pid:
             raise ValueError("parent mismatch")
         return {"parent": post_info(result.post), "rows": comments_info(result.objs, tid, pid)}
-
-

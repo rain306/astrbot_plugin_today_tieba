@@ -11,3 +11,8 @@ account.json
 images.json
 zhihu_access_secret
 *_config.json
+*.bak*
+*.old
+*.pending
+*.jsonl
+*.session

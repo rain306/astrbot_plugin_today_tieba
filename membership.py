@@ -96,6 +96,8 @@ async def native_loop(plugin):
                 if cfg.get('sign_enabled') and now.strftime('%H:%M')==cfg.get('sign_time') and day not in done:
                     sign=list(cfg.get('sign_only_forums') or [])
                     if cfg.get('write_forum'):sign.append(cfg['write_forum'])
+                    if cfg.get('sign_follow_list'):sign.extend(cfg.get('follow_forums',[]))
+                    if cfg.get('sign_follow_missing'):follow=names([*follow,*sign])
                 if follow or sign:
                     if follow:done.add('follow')
                     if sign:done.add(day)

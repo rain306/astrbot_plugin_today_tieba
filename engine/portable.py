@@ -141,7 +141,8 @@ def browser(job,mode,account,*,claim=None):
     start=time.monotonic()
     if claim is not None:
         claim()
-    out=node('browser.mjs',dict(job=job,mode=mode,account=BROWSER.get('browser_account') or account['name'],profile=account['profile']),220)
+    from inline_faces import for_web
+    out=node('browser.mjs',dict(job=for_web(job),mode=mode,account=BROWSER.get('browser_account') or account['name'],profile=account['profile']),220)
     for ln in reversed(out.splitlines()):
         if ln.startswith('TIEBA_CDP='):return dict(json.loads(ln.split('=',1)[1]),elapsed_ms=int((time.monotonic()-start)*1000))
     raise ValueError('浏览器结果待确认')

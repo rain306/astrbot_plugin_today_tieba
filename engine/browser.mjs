@@ -289,6 +289,13 @@ function topReplies(author, text) {
   });
 }
 
+// Opening editors and changing sort order have no publishing side effects.
+async function openControl(page, selector, label) {
+  await controlPoint(page, selector, label);
+  if (await page.evalInPage(verificationVisible)) throw Error('verification');
+  if (await formClick(page,selector,label) !== 'submitted') throw Error('editor control changed');
+}
+
 async function openThread(page) {
   const query = parent ? '?mo_device=1&pid=' + parent + '#' + parent : '?mo_device=1';
   const previousTime = await page.evalInPage(() => performance.timeOrigin);
@@ -308,12 +315,12 @@ async function openThread(page) {
     const shown = await waitForWithin(page, 4500, floorVisible, parent).catch(() => false);
     if (!shown) {
       const reversed = await page.evalInPage(() => document.querySelector('.sub-tab-item-active')?.innerText.trim() === '倒序');
-      if (!reversed) await click(page, '.pc-pb-reply-top .sub-tab-item', '倒序');
+      if (!reversed) await openControl(page, '.pc-pb-reply-top .sub-tab-item', '倒序');
     }
     await waitFor(page, floorVisible, parent);
   } else {
     const reversed = await page.evalInPage(() => document.querySelector('.sub-tab-item-active')?.innerText.trim() === '倒序');
-    if (!reversed) await click(page, '.pc-pb-reply-top .sub-tab-item', '倒序');
+    if (!reversed) await openControl(page, '.pc-pb-reply-top .sub-tab-item', '倒序');
     await waitFor(page, () => document.querySelector('.sub-tab-item-active')?.innerText.trim() === '倒序');
   }
 }
@@ -657,12 +664,52 @@ async function attachTopicImage(page, path) {
   }, path.split('/').at(-1), digest);
 }
 
+
+const faceList = tiebaJob.inlineFaces || [];
+function inlineMatches(selector,body,faces) {
+  const visible=[...document.querySelectorAll(selector)].filter(el=>el.getClientRects().length);
+  if(visible.length!==1 || visible[0].innerText.replace(/\uFEFF/g,'').trim()!==body)return false;
+  const icons=[...visible[0].querySelectorAll('img')];
+  return icons.length===faces.length && icons.every((img,i)=>img.matches('.tb-toolbar-emoji__img') &&
+      img.alt===faces[i].name && new URL(img.src).pathname.split('/').pop().split('@')[0]===faces[i].id);
+}
+
+async function insertFaces(page,scope,selector) {
+  for (const [i,face] of faceList.entries()) {
+    if(await page.evalInPage(verificationVisible))throw Error('verification');
+    const opened=await page.evalInPage(s=>{
+      const edit=document.querySelector(s);
+      const visible=n=>n.getClientRects().length;
+      const panels=[...document.querySelectorAll('.emoji-wrapper .all-emoji')].filter(visible);
+      if(panels.length===1)return true;
+      const control=[...edit.querySelectorAll('.action-btn')].find(el=>{
+        const use=el.querySelector('use');
+        return (use?.getAttribute('href')??use?.getAttribute('xlink:href'))==='#emoji';
+      });
+      if(!control||!visible(control))return false;
+      control.click();return true;
+    },scope);
+    if(!opened)throw Error('no inline editor');
+    await waitFor(page,id=>[...document.querySelectorAll('.emoji-wrapper .all-emoji img')].some(img=>
+      img.getClientRects().length&&new URL(img.src).pathname.split('/').pop().split('@')[0]===id),face.id);
+    const done=await page.evalInPage(id=>{
+      const items=[...document.querySelectorAll('.emoji-wrapper .all-emoji img')].filter(img=>
+        img.getClientRects().length&&new URL(img.src).pathname.split('/').pop().split('@')[0]===id);
+      if(items.length!==1)return false;
+      items[0].click();return true;
+    },face.id);
+    if(!done)throw Error('inline editor changed');
+    await waitFor(page,inlineMatches,selector,body,faceList.slice(0,i+1));
+  }
+  await page.evalInPage(s=>document.querySelector(s)?.focus(),selector);
+}
+
 async function attachReplyImage(page, scope, selector, path) {
   const expected = await chooseImageFile(page, scope, path);
   return await waitFor(page, function replyImageReady(scope, selector, body, parent, child, digest) {
     const editor = document.querySelector(scope);
     const text = editor?.querySelector('.ql-editor[contenteditable=true]');
-    if (!text?.matches(selector) || text.innerText.trim() !== body ||
+    if (!text?.matches(selector) || text.innerText.replace(/\uFEFF/g,'').trim() !== body ||
         (parent && text.closest('.pb-comment-item')?.dataset.id !== parent) ||
         (child && text.closest('.pb-lzl-item')?.dataset.dshTarget !== child)) return null;
     const images = editor.querySelectorAll('.imgs img');
@@ -704,7 +751,7 @@ async function reply(page, file, reserve) {
   await openThread(page);
   replyPhase = 'browser_target';
   if (mode === 'readback') {
-    if (parent || attachment) return report('pending_mcp_readback', { parent });
+    if (parent || attachment || faceList.length) return report('pending_mcp_readback', { parent });
     const { before } = JSON.parse(await readFile(file, 'utf8'));
     const matches = (await page.evalInPage(topReplies, account, body)).filter(pid => !before.includes(pid));
     return matches.length === 1 ? report('verified', { pid: matches[0], parent, fresh: true }) : report('unknown');
@@ -715,7 +762,7 @@ async function reply(page, file, reserve) {
     const target = child ? root + ' .pb-lzl-item[data-dsh-target="' + child + '"]' : root;
     const author = await nestedAuthor(page, root);
     replyPhase = 'browser_editor';
-    await click(page, target + ' > .comment-content > .pc-pb-comments-desc .reply-container .reply', '回复');
+    await openControl(page, target + ' > .comment-content > .pc-pb-comments-desc .reply-container .reply', '回复');
     try {
       await waitFor(page, function locateReplyEditor(author, floor, child, key) {
         const edits = [...document.querySelectorAll('.pc-pb-reply-box .ql-editor[contenteditable=true]')]
@@ -741,7 +788,7 @@ async function reply(page, file, reserve) {
   } else {
     scope = '.pc-pb-reply-box:not(.pb-comment-item .pc-pb-reply-box)';
     replyPhase = 'browser_editor';
-    await click(page, scope + ' .reply-input .box', '参与讨论涨经验 去APP回复经验更多');
+    await openControl(page, scope + ' .reply-input .box', '参与讨论涨经验 去APP回复经验更多');
   }
   const selector = scope + ' .ql-editor[contenteditable=true]';
   await waitFor(page, selector => [...document.querySelectorAll(selector)].filter(node => node.getClientRects().length).length === 1, selector);
@@ -768,6 +815,10 @@ async function reply(page, file, reserve) {
         ? String(props.commentData.id) === child && String(props.pid) === parent
         : !exact);
   }, selector, child, parent, !!tiebaJob.exactChildIdRequired))) throw Error('nested editor target changed');
+  if(faceList.length){
+    replyPhase='browser_inline';
+    await insertFaces(page,scope,selector);
+  }
   replyPhase = 'browser_attachment';
   const media = attachment ? await attachReplyImage(page, scope, selector, attachment) : null;
   replyPhase = 'browser_preflight';
@@ -776,9 +827,10 @@ async function reply(page, file, reserve) {
     return report('blocked_before_click', { reason: 'captcha', verification: true });
   }
   if (!await sameWebUser(page, input.profile)) return report('blocked_before_click',{reason:'account_mismatch'});
+  if (faceList.length && !await page.evalInPage(inlineMatches,selector,body,faceList)) throw Error('inline verification failed');
   const webForm = tiebaJob.via === 'web_form';
   const button = webForm ? null : await controlPoint(page, scope + ' .publish-btn', '发布');
-  if (mode === 'preview') return report('preview_ready', { parent, child, sent: false, ...(media ? { media } : {}) });
+  if (mode === 'preview') return report('preview_ready', { parent, child, sent: false, inlineFaces:faceList, ...(media ? { media } : {}) });
   await writeFile(file, JSON.stringify({ before, tid, parent, child, ...(media ? { media } : {}) }), { mode: 0o600, flag: 'wx' });
   reserve();
   await publicationCheckpoint(file,'dispatch_started');
@@ -916,6 +968,8 @@ if (typeof forum !== 'string' || !forum.trim() || forum.length > 100 || /[\p{Cc}
       !['ordinary', 'water', 'followup', 'topic'].includes(kind))) ||
     (parent && !id.test(parent)) || (child && (!parent || !id.test(child) || !childName || !childText))) throw Error('invalid browser job');
 
+if (kind==='water' && (body!=='3'||faceList.length||attachment)) throw Error('water must be plain');
+if (isReply && body.includes('#(')) throw Error('invalid inline text');
 const slot = autoFallback ? (tiebaJob.webReceiptAttempt ?? 1) : 1;
 if (!Number.isInteger(slot) || slot < 1 || slot > 6) throw Error('invalid reply attempt');
 const file = 'v2-' + key + (slot > 1 ? '.web-' + slot : '') + '.attempt.json';

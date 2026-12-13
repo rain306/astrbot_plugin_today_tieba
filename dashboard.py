@@ -1,4 +1,4 @@
-"""Read-only operational view. No account secrets, message bodies or group IDs."""
+"""Dashboard summary and management endpoints."""
 import asyncio, json, sqlite3
 from datetime import datetime,timedelta,timezone
 from pathlib import Path
@@ -10,6 +10,9 @@ class Dashboard:
         self.closed=False
         self.learning=name.endswith('_learning')
         if hasattr(plugin.context,'register_web_api'):
+            from .studio_api import Console
+            self.console=Console(self,name)
+            plugin.context.register_web_api('/'+name+'/studio',self.console.api,['POST'],'插件工作台')
             plugin.context.register_web_api('/'+name+'/overview',self.overview,['GET'],'任务概览与联动状态')
     async def overview(self):
         if self.closed:return dict(status='error',message='插件已停用')
@@ -33,7 +36,7 @@ class Dashboard:
             partners.append([label,status,role if good else alt,str(getattr(m,'version','') or '')[:25],good])
         def gcp(o):return callable(getattr(o,'on_llm_request',None))
         rows=[];metrics=[];timeline=[];steps=[]
-        add('today_learning','今日多平台学习',c.get('use_shared_learning',True),lambda o:callable(getattr(o,'public_context',None)) and callable(getattr(o,'record_public_activity',None)),'同人格公开语料与已确认的活动','使用当前默认人格与帖子上下文')
+        add('today_learning','今日多平台学习',c.get('use_shared_learning',True),lambda o:callable(getattr(o,'public_context',None)) and callable(getattr(o,'record_public_activity',None)),'同人格公开语料与已确认的活动','使用所选人格与帖子上下文')
         add('meme_manager','表情包管理器',c.get('browse_meme_enabled') or c.get('reply_meme_enabled'),lambda o:getattr(getattr(p,'media',None),'current',None),'按语境匹配并复用收录规则','使用文字回复')
         add('group_chat_plus','Group Chat Plus',c.get('chat_jobs_enabled',True),gcp,'沿用当前对话可用的工具集','通过 AstrBot 管理员会话使用工具')
         day=now.date().isoformat()

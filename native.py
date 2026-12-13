@@ -36,7 +36,8 @@ class Reader:
         return {b:c for b,c in boards.items() if c.get('read_enabled',True)}
     async def draft(self,row,cfg,extra=''):
         ctx=self.p.context
-        persona=await ctx.persona_manager.get_default_persona_v3()
+        from .routes import selected
+        persona=await selected(ctx,cfg)
         data={'标题':row.title[:130],'帖子':row.text[:1200],'楼层':extra[:700]}
         try:
             slot=ctx.get_registered_star('astrbot_plugin_today_learning')
@@ -138,7 +139,7 @@ class Reader:
                 try:draft=await self.draft(r,cfg,detail) if cfg.get('native_drafts') else ''
                 except Exception as exc:
                     logger.warning('本帖拟稿跳过 (%s)',type(exc).__name__)
-                    draft='' 
+                    draft=''
                 state['results'].append(dict(title=r.title[:130],url=r.url,draft=draft))
                 history[str(r.thread_id)]=now.timestamp()
                 save(self.path,self.state)
@@ -150,4 +151,3 @@ class Reader:
                         await self.tick(datetime.now(timezone(timedelta(hours=8))))
             except Exception as e:logger.warning('定时读帖未完成 (%s)',type(e).__name__)
             await asyncio.sleep(25)
-

@@ -29,7 +29,8 @@ class Coordinator:
         if typ=='openai_responses' and hasattr(provider,'client'):
             extras={}
             if decision:
-                if r.get('effort'):extras['reasoning']={'effort':r['effort']}
+                from .routes import levels
+                if r.get("effort") in levels(provider.get_model()):extras['reasoning']={'effort':r['effort']}
                 extras['text']={'format':{'type':'json_schema','name':'tieba_task','strict':True,'schema':r['schema']}}
             material=[{'type':'input_text','text':r['prompt']},*[{'type':'input_image','image_url':v} for v in pictures]] if pictures else r['prompt']
             answer=await provider.client.responses.create(model=provider.get_model(),store=False,max_output_tokens=1500 if decision else 650,
@@ -50,7 +51,8 @@ class Coordinator:
         ctx=self.p.context
         if key=='model':return await self.model(r)
         if key=='persona':
-            v=await ctx.persona_manager.get_default_persona_v3()
+            from .routes import selected
+            v=await selected(ctx,self.p.config)
             return {k:v.get(k) for k in ('name','prompt','begin_dialogs')}
         if key=='shared':
             if not self.p.config.get('use_shared_learning',True):return {}
@@ -80,7 +82,7 @@ class Coordinator:
         provider=model.meta().id if model else ''
         providers={m.meta().id:m.get_model() for m in self.p.context.get_all_providers() if callable(getattr(m,'get_model',None))}
         start=dict(parent=os.getpid(),mode=mode,identity=self.generation,login=login,main=provider,providers=providers,
-                   config=dict(self.p.raw_config),runtime=str(self.path.resolve()),paths=list(filter(None,sys.path)))
+                   config=self.p.resolved_config,runtime=str(self.path.resolve()),paths=list(filter(None,sys.path)))
         child=await asyncio.create_subprocess_exec(sys.executable,'-B','-u',str(self.code/'engine.py'),
              stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL,
              limit=3000000)

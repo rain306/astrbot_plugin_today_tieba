@@ -1972,7 +1972,7 @@
         "description": "绘图配置文件",
         "type": "string",
         "default": "",
-        "hint": "本插件数据目录中的独立 JSON 文件名。留空关闭绘图。"
+        "hint": "本插件数据目录中的独立 JSON 文件名，需配置 api_key。留空关闭绘图。"
       },
       "reply_web_fallback": {
         "type": "bool",

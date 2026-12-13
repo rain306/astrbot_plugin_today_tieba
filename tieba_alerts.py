@@ -1,32 +1,73 @@
 """Read-only incident projection. Only display fields leave the server."""
+
 import json
 import re
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timedelta
 
-KINDS = {"ordinary": "普通回帖", "followup": "通知跟进", "like": "点赞", "topic": "发主帖",
-         "sign": "签到", "water": "水楼", "browse": "刷帖", "worker": "调度器"}
+KINDS = {
+    "ordinary": "普通回帖",
+    "followup": "通知跟进",
+    "like": "点赞",
+    "topic": "发主帖",
+    "sign": "签到",
+    "water": "水楼",
+    "browse": "刷帖",
+    "worker": "调度器",
+}
 FINISHED = {"verified", "already_liked"}
 WAITING = {"attempted", "unconfirmed", "unknown", "awaiting_verification"}
-BLOCKED = {"blocked", "rejected", "blocked_before_click", "blocked_before_send", "failed"}
+BLOCKED = {
+    "blocked",
+    "rejected",
+    "blocked_before_click",
+    "blocked_before_send",
+    "failed",
+}
 STAGES = {
-    "topic_verification_retry": "发帖遇到浏览器验证", "topic_deferred": "模型调用暂时失败",
-    "topic_retry_exhausted": "模型重试次数已用完", "reply_verification_required": "回复需要验证",
-    "reply_captcha_guard": "曾触发账号冷却", "scheduled_failure": "定时任务未完成",
-    "readback_unavailable": "暂时无法回读", "reply_error": "回复操作未完成",
-    "sdk_notifications_unavailable": "通知读取失败", "water_unavailable": "水楼任务异常",
-    "water_batch_paused": "本轮水楼已暂停", "engine_error": "任务进程异常",
-    "forum_worker_error": "贴吧任务执行异常", "account_actions_unavailable": "账号操作未完成",
-    "topic_model_error": "模型调用失败", "reply_preflight_failed": "提交前检查失败",
-    "sign_unavailable": "签到状态无法核对", "manual_reply": "人工验证",
+    "topic_verification_retry": "发帖遇到浏览器验证",
+    "topic_deferred": "模型调用暂时失败",
+    "topic_retry_exhausted": "模型重试次数已用完",
+    "reply_verification_required": "回复需要验证",
+    "reply_captcha_guard": "曾触发账号冷却",
+    "scheduled_failure": "定时任务未完成",
+    "readback_unavailable": "暂时无法回读",
+    "reply_error": "回复操作未完成",
+    "sdk_notifications_unavailable": "通知读取失败",
+    "water_unavailable": "水楼任务异常",
+    "water_batch_paused": "本轮水楼已暂停",
+    "engine_error": "任务进程异常",
+    "forum_worker_error": "贴吧任务执行异常",
+    "account_actions_unavailable": "账号操作未完成",
+    "topic_model_error": "模型调用失败",
+    "reply_preflight_failed": "提交前检查失败",
+    "sign_unavailable": "签到状态无法核对",
+    "manual_reply": "人工验证",
 }
 ROLES = {"plan": "选题", "draft": "拟稿", "review": "审核"}
 CHANNELS = {"app_api": "App 接口", "sdk": "SDK", "cdp": "浏览器", "web_form": "浏览器"}
-ERRORS = {"APIConnectionError", "APITimeoutError", "TimeoutError", "ConnectError", "ReadTimeout",
-          "ConnectTimeout", "RateLimitError", "AuthenticationError", "PermissionDeniedError",
-          "InternalServerError", "RuntimeError", "InvalidResponse", "ValueError", "KeyError",
-          "ImportError", "ConnectionError", "TimeoutExpired", "OSError", "JSONDecodeError"}
+ERRORS = {
+    "APIConnectionError",
+    "APITimeoutError",
+    "TimeoutError",
+    "ConnectError",
+    "ReadTimeout",
+    "ConnectTimeout",
+    "RateLimitError",
+    "AuthenticationError",
+    "PermissionDeniedError",
+    "InternalServerError",
+    "RuntimeError",
+    "InvalidResponse",
+    "ValueError",
+    "KeyError",
+    "ImportError",
+    "ConnectionError",
+    "TimeoutExpired",
+    "OSError",
+    "JSONDecodeError",
+}
 
 
 def number(value):
@@ -47,8 +88,12 @@ def unpack(raw):
 def diagnostic(r):
     """Receipts can contain account data. Never serialize a raw receipt or arbitrary error."""
     parts = []
-    for k, label in (("platformCode", "平台码"), ("sdkCode", "SDK 码"), ("code", "错误码"),
-                     ("vcode_type", "验证类型")):
+    for k, label in (
+        ("platformCode", "平台码"),
+        ("sdkCode", "SDK 码"),
+        ("code", "错误码"),
+        ("vcode_type", "验证类型"),
+    ):
         v = str(r.get(k, ""))
         if re.fullmatch(r"-?\d{1,8}", v) and v != "0":
             parts.append(f"{label} {v}")
@@ -61,14 +106,18 @@ def diagnostic(r):
     # Only short, recognisable platform messages. Never echo URLs, identifiers or user text.
     msg = r.get("errorMessage")
     if isinstance(msg, str) and re.fullmatch(
-            r"(?:请输入验证码|验证码(?:不正确|错误|已过期|失效|无效)|请完成安全验证|操作太频繁|登录已失效)"
-            r"(?:[，, ]?请(?:重试|重新输入|稍后再试))?[！!。]?", msg.strip()):
+        r"(?:请输入验证码|验证码(?:不正确|错误|已过期|失效|无效)|请完成安全验证|操作太频繁|登录已失效)"
+        r"(?:[，, ]?请(?:重试|重新输入|稍后再试))?[！!。]?",
+        msg.strip(),
+    ):
         parts.append(msg.strip())
     return parts
 
 
 def canonical(key):
-    match = re.fullmatch(r"(?:recover-)?(\d{4}-\d\d-\d\d)(-[a-f0-9]{12})?-topic-(\d\d):(\d\d)", key)
+    match = re.fullmatch(
+        r"(?:recover-)?(\d{4}-\d\d-\d\d)(-[a-f0-9]{12})?-topic-(\d\d):(\d\d)", key
+    )
     if match:
         day, suffix, hour, minute = match.groups()
         return f"auto-topic-{day}-{hour}{minute}{suffix or ''}"
@@ -95,8 +144,21 @@ def incidents(root, now, fault=None):
     tasks = {}
 
     def entry(key, at):
-        return tasks.setdefault(key, dict(at=at, kind="", forum="", reasons=[], info=[],
-                                          status="", until=0, retry=0, due=0, recovered=False))
+        return tasks.setdefault(
+            key,
+            dict(
+                at=at,
+                kind="",
+                forum="",
+                reasons=[],
+                info=[],
+                status="",
+                until=0,
+                retry=0,
+                due=0,
+                recovered=False,
+            ),
+        )
 
     if fault and number(fault.get("at")) >= cutoff:
         health = entry("worker", fault["at"])
@@ -120,7 +182,7 @@ def incidents(root, now, fault=None):
             continue
         if stage == "manual_reply" and (not key or status == "waiting"):
             continue
-        row = entry(key or f"{stage}:{at}:{event.get('forum','')}", at)
+        row = entry(key or f"{stage}:{at}:{event.get('forum', '')}", at)
         row["at"] = max(row["at"], at)
         row["forum"] = event.get("forum") or row["forum"]
         kind = str(event.get("kind", ""))
@@ -150,52 +212,87 @@ def incidents(root, now, fault=None):
 
     path = state / "replies.sqlite3"
     if path.is_file():
-        with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro", uri=True, timeout=1)) as db:
+        with closing(
+            sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=1)
+        ) as db:
             db.execute("BEGIN")
-            tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            tables = {
+                r[0]
+                for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")
+            }
             if "topic_pending_v1" in tables:
                 for key, forum, due, count in db.execute(
-                        "SELECT job_key,forum,next_at,failures FROM topic_pending_v1 WHERE day=?",
-                        (now.date().isoformat(),)):
+                    "SELECT job_key,forum,next_at,failures FROM topic_pending_v1 WHERE day=?",
+                    (now.date().isoformat(),),
+                ):
                     row = entry(key, current)
                     row.update(kind="topic", forum=forum, due=number(due))
-                    row["reasons"].append(f"模型连接重试 · 第 {count} 次" if count else "等待调度")
+                    row["reasons"].append(
+                        f"模型连接重试 · 第 {count} 次" if count else "等待调度"
+                    )
             if "jobs_v2" in tables:
                 for key, kind, status, raw, created in db.execute(
-                        "SELECT key,kind,status,job,created FROM jobs_v2 WHERE day>=? AND kind != 'activity_skip'",
-                        (since.date().isoformat(),)):
+                    "SELECT key,kind,status,job,created FROM jobs_v2 WHERE day>=? AND kind != 'activity_skip'",
+                    (since.date().isoformat(),),
+                ):
                     job = unpack(raw)
                     if status == "skipped" and key not in tasks:
                         continue
                     row = entry(key, number(created))
-                    row.update(kind=kind, status=status, forum=job.get("forum") or row["forum"],
-                               until=number(job.get("manualUntil")), nested=bool(job.get("parent")))
-                    row["retry"] = max(row["retry"], number(job.get("verificationAttempts")))
+                    row.update(
+                        kind=kind,
+                        status=status,
+                        forum=job.get("forum") or row["forum"],
+                        until=number(job.get("manualUntil")),
+                        nested=bool(job.get("parent")),
+                    )
+                    row["retry"] = max(
+                        row["retry"], number(job.get("verificationAttempts"))
+                    )
                     if row["retry"]:
                         row["reasons"].append("发帖遇到浏览器验证")
                     if job.get("webFallback"):
                         row["reasons"].append("App 接口转网页处理")
-                        row["info"].append(f"网页尝试 {number(job.get('webAttempts'))} 次")
+                        row["info"].append(
+                            f"网页尝试 {number(job.get('webAttempts'))} 次"
+                        )
                         if job.get("cdpFinalAttempt"):
                             row["info"].append("CDP 鼠标尝试 1 次")
                         if job.get("webVerifications"):
-                            row["info"].append(f"浏览器触发验证 {number(job.get('webVerifications'))} 次")
+                            row["info"].append(
+                                f"浏览器触发验证 {number(job.get('webVerifications'))} 次"
+                            )
                     if job.get("manualOutcome") == "expired":
                         row["reasons"].append("人工验证已超时")
                     elif job.get("manualUntil"):
                         row["reasons"].append("曾请求人工验证")
-                    elif job.get("manualOutcome") in ("closed", "unavailable", "stopped_after_verification"):
+                    elif job.get("manualOutcome") in (
+                        "closed",
+                        "unavailable",
+                        "stopped_after_verification",
+                    ):
                         row["reasons"].append("验证窗口关闭或流程中断")
-                    for field, label in (("appReceipt", "App 接口"), ("browserReceipt", "浏览器")):
+                    for field, label in (
+                        ("appReceipt", "App 接口"),
+                        ("browserReceipt", "浏览器"),
+                    ):
                         r = job.get(field)
                         if not isinstance(r, dict):
                             continue
-                        if (r.get("need_vcode") or r.get("verification") or r.get("platformCode") == 5
-                                or r.get("reason") == "captcha"):
+                        if (
+                            r.get("need_vcode")
+                            or r.get("verification")
+                            or r.get("platformCode") == 5
+                            or r.get("reason") == "captcha"
+                        ):
                             row["reasons"].append(label + "要求验证")
                         elif r.get("state") in BLOCKED:
                             row["reasons"].append(label + "未完成提交")
-                        if r.get("reason") in ("account_mismatch", "auth_required", "login_required"):
+                        if r.get("reason") in (
+                            "account_mismatch",
+                            "auth_required",
+                            "login_required",
+                        ):
                             row["reasons"].append("登录状态或账号不匹配")
                         row["info"].extend(diagnostic(r))
                     if job.get("via") in CHANNELS:
@@ -233,9 +330,22 @@ def incidents(root, now, fault=None):
         board = str(row["forum"] or "").strip()
         board = board[:60] + "吧" if board and not board.endswith("吧") else board[:60]
         when = datetime.fromtimestamp(row["at"], now.tzinfo)
-        rows.append(dict(time=when.strftime("%Y-%m-%d %H:%M:%S"), task=task, forum=board or "未记录贴吧",
-                         level=level, label=label, deadline=deadline, details=list(dict.fromkeys(info)),
-                         reason="；".join(dict.fromkeys(reasons)) or label))
-    rows.sort(key=lambda x:x["time"], reverse=True)
-    return {"items": rows, "today": now.date().isoformat(), "since": since.date().isoformat(), "now": current}
-
+        rows.append(
+            dict(
+                time=when.strftime("%Y-%m-%d %H:%M:%S"),
+                task=task,
+                forum=board or "未记录贴吧",
+                level=level,
+                label=label,
+                deadline=deadline,
+                details=list(dict.fromkeys(info)),
+                reason="；".join(dict.fromkeys(reasons)) or label,
+            )
+        )
+    rows.sort(key=lambda x: x["time"], reverse=True)
+    return {
+        "items": rows,
+        "today": now.date().isoformat(),
+        "since": since.date().isoformat(),
+        "now": current,
+    }

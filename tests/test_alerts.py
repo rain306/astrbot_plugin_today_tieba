@@ -27,12 +27,17 @@ class TestAlerts(unittest.TestCase):
     def job(self, key, status, kind="topic", **kwargs):
         data = dict(forum="示例", body="PRIVATE", actor="123456789", **kwargs)
         with self.db:
-            self.db.execute("INSERT OR REPLACE INTO jobs_v2 VALUES (?,?,?,?,?,?)",
-                            (key, kind, "2026-01-03", status, json.dumps(data), self.t - 60))
+            self.db.execute(
+                "INSERT OR REPLACE INTO jobs_v2 VALUES (?,?,?,?,?,?)",
+                (key, kind, "2026-01-03", status, json.dumps(data), self.t - 60),
+            )
 
     def event(self, key, stage, **kwargs):
         with (self.state / "engine.log").open("a") as log:
-            print(json.dumps(dict(key=key, stage=stage, at=self.t-30, **kwargs)), file=log)
+            print(
+                json.dumps(dict(key=key, stage=stage, at=self.t - 30, **kwargs)),
+                file=log,
+            )
 
     def items(self):
         return incidents(self.root, self.now)["items"]
@@ -45,23 +50,32 @@ class TestAlerts(unittest.TestCase):
         self.job(key, "attempted")
         self.assertEqual([r["level"] for r in self.items()], ["pending"])
         self.job(key, "verified", verificationAttempts=2)
-        result, = self.items()
+        (result,) = self.items()
         self.assertEqual(result["level"], "ok")
         self.assertIn("浏览器验证触发 2 次", result["details"])
 
     def test_reply_fallback_and_privacy(self):
-        self.job("r", "verified", "ordinary", manualOutcome="expired",
-                 appReceipt={"platformCode": 5, "vcode_type": "6", "need_vcode": True,
-                             "errorMessage": "验证码不正确 BDUSS=PRIVATE"},
-                 browserReceipt={"state": "submitted"})
-        result, = self.items()
+        self.job(
+            "r",
+            "verified",
+            "ordinary",
+            manualOutcome="expired",
+            appReceipt={
+                "platformCode": 5,
+                "vcode_type": "6",
+                "need_vcode": True,
+                "errorMessage": "验证码不正确 BDUSS=PRIVATE",
+            },
+            browserReceipt={"state": "submitted"},
+        )
+        (result,) = self.items()
         self.assertEqual(result["level"], "ok")
         self.assertIn("平台码 5", result["details"])
         self.assertNotIn("PRIVATE", str(result))
         self.assertNotIn("123456789", str(result))
 
     def test_expiry_and_late_readback(self):
-        self.job("f", "awaiting_verification", "followup", manualUntil=self.t+120)
+        self.job("f", "awaiting_verification", "followup", manualUntil=self.t + 120)
         self.assertEqual(self.items()[0]["level"], "action")
         self.now += timedelta(seconds=125)
         self.assertEqual(self.items()[0]["label"], "验证超时")
@@ -73,14 +87,18 @@ class TestAlerts(unittest.TestCase):
     def test_queue_and_new_day(self):
         self.event("topic-x", "topic_deferred", state="APIConnectionError", kind="plan")
         with self.db:
-            self.db.execute("INSERT INTO topic_pending_v1 VALUES('topic-x','示例',?,1,'2026-01-03')",
-                            (self.t+60,))
+            self.db.execute(
+                "INSERT INTO topic_pending_v1 VALUES('topic-x','示例',?,1,'2026-01-03')",
+                (self.t + 60,),
+            )
         self.assertEqual(self.items()[0]["label"], "等待重试")
         self.job("topic-x", "verified")
         self.assertEqual(self.items()[0]["label"], "已恢复")
         self.now += timedelta(days=7)
         self.assertEqual(self.items(), [])
-        self.assertEqual(self.db.execute("SELECT count(*) FROM jobs_v2").fetchone()[0], 1)
+        self.assertEqual(
+            self.db.execute("SELECT count(*) FROM jobs_v2").fetchone()[0], 1
+        )
 
     def test_distinct_tasks_and_read_only(self):
         self.job("a", "blocked", "sign")
@@ -91,4 +109,3 @@ class TestAlerts(unittest.TestCase):
         self.assertEqual({r["task"] for r in self.items()}, {"签到", "水楼"})
         self.assertIn("验证码不正确", str(self.items()))
         self.assertEqual(self.db.total_changes, before)
-

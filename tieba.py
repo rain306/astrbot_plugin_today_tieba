@@ -34,23 +34,35 @@ def image_urls(candidates) -> tuple[dict, ...]:
     images = {}
     for urls, dimensions in candidates:
         for raw in urls:
-            if not isinstance(raw, str) or len(raw) > 2048 or any(ch.isspace() for ch in raw):
+            if (
+                not isinstance(raw, str)
+                or len(raw) > 2048
+                or any(ch.isspace() for ch in raw)
+            ):
                 continue
             try:
                 parts = urlsplit("https:" + raw if raw.startswith("//") else raw)
                 host = parts.hostname or ""
-                if (parts.scheme not in {"https", "http"} or parts.netloc != host
+                if (
+                    parts.scheme not in {"https", "http"}
+                    or parts.netloc != host
                     or not host.endswith((".bdimg.com", ".baidu.com", ".bcebos.com"))
-                    or not parts.path or parts.path == "/"):
+                    or not parts.path
+                    or parts.path == "/"
+                ):
                     continue
             except ValueError:
                 continue
             url = parts._replace(scheme="https", fragment="").geturl()
             if url not in images:
-                images[url] = {"url": url, **{
-                    key: value for key, value in dimensions.items()
-                    if type(value) is int and value > 0
-                }}
+                images[url] = {
+                    "url": url,
+                    **{
+                        key: value
+                        for key, value in dimensions.items()
+                        if type(value) is int and value > 0
+                    },
+                }
             break
         if len(images) >= 12:
             break
@@ -59,8 +71,10 @@ def image_urls(candidates) -> tuple[dict, ...]:
 
 def sdk_images(row) -> tuple[dict, ...]:
     return image_urls(
-        ((image.origin_src, image.big_src, image.src),
-         {"width": image.show_width, "height": image.show_height})
+        (
+            (image.origin_src, image.big_src, image.src),
+            {"width": image.show_width, "height": image.show_height},
+        )
         for image in getattr(getattr(row, "contents", None), "imgs", ())
     )
 
@@ -71,7 +85,11 @@ def _forum_name(value: str) -> str:
 
 def _allowed(allowed_forums) -> set[str]:
     names = (allowed_forums,) if isinstance(allowed_forums, str) else allowed_forums
-    return {_forum_name(name) for name in names or [] if isinstance(name, str) and name.strip()}
+    return {
+        _forum_name(name)
+        for name in names or []
+        if isinstance(name, str) and name.strip()
+    }
 
 
 def _thread_id(url: str) -> int:
@@ -90,10 +108,13 @@ def _thread_id(url: str) -> int:
     raise TiebaError("请提供 tieba.baidu.com/p/ 开头的贴吧主帖链接。")
 
 
-def configure_access(cfg,root):
+def configure_access(cfg, root):
     global _login
-    _login=(cfg,root)
-_login=None
+    _login = (cfg, root)
+
+
+_login = None
+
 
 def _client():
     try:
@@ -101,13 +122,19 @@ def _client():
     except ImportError as exc:
         raise TiebaError("当前 AstrBot 缺少贴吧阅读组件 aiotieba。") from exc
     from .access import fields
+
     try:
-        return Client(**(fields(_login[0],'tieba',_login[1]) if _login else {}))
-    except (OSError,ValueError,TypeError,KeyError):
+        return Client(**(fields(_login[0], "tieba", _login[1]) if _login else {}))
+    except (OSError, ValueError, TypeError, KeyError):
         raise TiebaError("请检查贴吧登录配置及凭据文件。") from None
 
 
-_TRANSIENT_READ_ERRORS = (TimeoutError, ConnectionError, ClientConnectionError, ClientPayloadError)
+_TRANSIENT_READ_ERRORS = (
+    TimeoutError,
+    ConnectionError,
+    ClientConnectionError,
+    ClientPayloadError,
+)
 
 
 async def _public_read(call):
@@ -126,7 +153,9 @@ async def _public_read(call):
 
 
 def _claw_token(forums: set[str]) -> str:
-    if (_login and _login[0].get("tieba_credential")) or forums.isdisjoint(tieba_claw.FORUM_IDS):
+    if (_login and _login[0].get("tieba_credential")) or forums.isdisjoint(
+        tieba_claw.FORUM_IDS
+    ):
         return ""
     try:
         return tieba_claw.read_token(*_login) if _login else ""
@@ -135,11 +164,17 @@ def _claw_token(forums: set[str]) -> str:
 
 
 async def _claw_thread(
-    token: str, thread_id: int, allowed: set[str], *, timeout: int = 25,
+    token: str,
+    thread_id: int,
+    allowed: set[str],
+    *,
+    timeout: int = 25,
 ) -> TiebaThread:
     try:
         async with asyncio.timeout(timeout), tieba_claw.client(token) as session:
-            forum, title, content = await tieba_claw.thread_detail(session, thread_id, allowed)
+            forum, title, content = await tieba_claw.thread_detail(
+                session, thread_id, allowed
+            )
     except tieba_claw.ClawReadError as exc:
         raise TiebaError(str(exc)) from None
     return TiebaThread(forum, title, content, thread_id)
@@ -156,17 +191,30 @@ async def read_forum(forum, allowed_forums, limit: int = 5) -> list[TiebaThread]
                 rows = await tieba_claw.list_threads(session, forum)
         except tieba_claw.ClawReadError as exc:
             raise TiebaError(str(exc)) from None
-        return [TiebaThread(forum, title, text, tid) for tid, title, text in rows[:limit]]
+        return [
+            TiebaThread(forum, title, text, tid) for tid, title, text in rows[:limit]
+        ]
     response = await _public_read(lambda client: client.get_threads(forum, rn=limit))
     if response.err is not None:
-        if forum in tieba_claw.FORUM_IDS and getattr(response.err, "code", None) == 340001:
-            raise TiebaError(f"游客接口暂未开放{forum}吧，请配置贴吧官方 TB_TOKEN 后重试。")
+        if (
+            forum in tieba_claw.FORUM_IDS
+            and getattr(response.err, "code", None) == 340001
+        ):
+            raise TiebaError(
+                f"游客接口暂未开放{forum}吧，请配置贴吧官方 TB_TOKEN 后重试。"
+            )
         raise TiebaError(f"贴吧暂时未返回{forum}吧的公开帖子。")
     actual = _forum_name(response.forum.fname or "")
     if actual != forum:
         raise TiebaError("返回结果中的吧名与请求不一致。")
     return [
-        TiebaThread(actual, item.title.strip() or "无标题", item.text.strip(), item.tid, sdk_images(item))
+        TiebaThread(
+            actual,
+            item.title.strip() or "无标题",
+            item.text.strip(),
+            item.tid,
+            sdk_images(item),
+        )
         for item in response.objs[:limit]
         if item.tid and _forum_name(item.fname or response.forum.fname) == actual
     ]
@@ -186,12 +234,19 @@ async def read_thread(url: str, allowed_forums) -> TiebaThread:
     if response.err is not None:
         if token:
             return await _claw_thread(token, tid, allowed, timeout=17)
-        if set(tieba_claw.FORUM_IDS) & allowed and getattr(response.err, "code", None) == 340001:
+        if (
+            set(tieba_claw.FORUM_IDS) & allowed
+            and getattr(response.err, "code", None) == 340001
+        ):
             raise TiebaError("游客接口暂未开放该主帖，请配置贴吧官方 TB_TOKEN 后重试。")
         raise TiebaError("贴吧暂时未返回该主帖。")
     thread = response.thread
     forum = _forum_name(response.forum.fname or thread.fname or "")
-    if not forum or forum not in allowed or (thread.fname and _forum_name(thread.fname) != forum):
+    if (
+        not forum
+        or forum not in allowed
+        or (thread.fname and _forum_name(thread.fname) != forum)
+    ):
         raise TiebaError("这篇帖子所在的贴吧未加入读取名单。")
     if thread.tid and thread.tid != tid:
         raise TiebaError("贴吧返回的主帖与请求不一致。")
@@ -209,7 +264,9 @@ async def read_thread(url: str, allowed_forums) -> TiebaThread:
     return TiebaThread(forum, thread.title.strip() or "无标题", content, tid, images)
 
 
-async def preview_reply(context, event, url, allowed_forums, direction="", provider_id=""):
+async def preview_reply(
+    context, event, url, allowed_forums, direction="", provider_id=""
+):
     thread = await read_thread(url, allowed_forums)
     provider = provider_id or await context.get_current_chat_provider_id(
         umo=event.unified_msg_origin,
@@ -217,8 +274,12 @@ async def preview_reply(context, event, url, allowed_forums, direction="", provi
     if not provider:
         raise TiebaError("请在今日贴吧配置中选择回帖预览模型。")
     material = json.dumps(
-        {"贴吧": thread.forum, "标题": thread.title[:240], "主帖正文": thread.text[:6000],
-         "主帖配图数": len(thread.images)},
+        {
+            "贴吧": thread.forum,
+            "标题": thread.title[:240],
+            "主帖正文": thread.text[:6000],
+            "主帖配图数": len(thread.images),
+        },
         ensure_ascii=False,
     )
     prompt = f"管理员给出的回复方向：{direction.strip()[:300] or '结合主帖自然回应'}\n帖子资料：{material}"

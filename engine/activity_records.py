@@ -9,7 +9,6 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from zoneinfo import ZoneInfo
 
-
 BEIJING = ZoneInfo("Asia/Shanghai")
 WEEKDAYS = ("周一", "周二", "周三", "周四", "周五", "周六", "周日")
 KINDS = {"topic": "发帖", "ordinary": "回帖", "followup": "跟进回复", "like": "点赞"}
@@ -25,7 +24,9 @@ def public_id(value):
 
 
 def inline(value):
-    return re.sub(r"([\\\x60*{}\[\]()#+.!_|<>~])", r"\\\1", " ".join(str(value).split()))
+    return re.sub(
+        r"([\\\x60*{}\[\]()#+.!_|<>~])", r"\\\1", " ".join(str(value).split())
+    )
 
 
 def activity_url(kind, job, pid):
@@ -80,9 +81,15 @@ def render_skips(db, day):
             details += f" · {origin}"
         if job.get("title"):
             details += f" · {job['title']}"
-        source = notification_source(job) if kind == "followup" or job.get("notice_sources") else ""
-        lines.append(f"- {clock} {inline(details)}。{inline(reason)}"
-                     + (f" 来源为{source}。" if source else ""))
+        source = (
+            notification_source(job)
+            if kind == "followup" or job.get("notice_sources")
+            else ""
+        )
+        lines.append(
+            f"- {clock} {inline(details)}。{inline(reason)}"
+            + (f" 来源为{source}。" if source else "")
+        )
     return ["", "## 本日跳过与暂缓", "", *lines] if lines else []
 
 
@@ -99,7 +106,9 @@ def render(db, day):
     for kind, raw, pid in rows:
         job = json.loads(raw)
         title = job.get("title")
-        lines.extend(("", f"## {KINDS[kind]}" + (f" · {inline(title)}" if title else "")))
+        lines.extend(
+            ("", f"## {KINDS[kind]}" + (f" · {inline(title)}" if title else ""))
+        )
         url = activity_url(kind, job, pid)
         if url:
             lines.extend(("", f"[查看贴吧记录]({url})"))
@@ -108,10 +117,16 @@ def render(db, day):
         if kind == "like":
             target = job.get("target")
             detail = target if isinstance(target, dict) else {}
-            recipient = job.get("recipient") or detail.get("name") or detail.get("author")
+            recipient = (
+                job.get("recipient") or detail.get("name") or detail.get("author")
+            )
             if recipient:
                 lines.extend(("", f"收到点赞的用户：{inline(recipient)}"))
-            target_text = job.get("target_text") or detail.get("text") or (target if isinstance(target, str) else None)
+            target_text = (
+                job.get("target_text")
+                or detail.get("text")
+                or (target if isinstance(target, str) else None)
+            )
             if target_text:
                 lines.extend(("", f"点赞对象：{inline(target_text)}"))
         if job.get("meme_expected"):
@@ -122,7 +137,9 @@ def render(db, day):
         body = job.get("body")
         if body:
             body = str(body)
-            fence_length = max((len(run) for run in re.findall(r"`+", body)), default=0) + 1
+            fence_length = (
+                max((len(run) for run in re.findall(r"`+", body)), default=0) + 1
+            )
             fence = "`" * max(3, fence_length)
             lines.extend(("", fence + "text", body, fence))
     lines.extend(render_skips(db, day))
@@ -149,7 +166,9 @@ def write_report(path, contents):
         return
     temporary = None
     try:
-        with NamedTemporaryFile(dir=path.parent, prefix=".report-", delete=False) as handle:
+        with NamedTemporaryFile(
+            dir=path.parent, prefix=".report-", delete=False
+        ) as handle:
             temporary = Path(handle.name)
             handle.write(payload)
             handle.flush()
@@ -178,13 +197,16 @@ def maintain(db, cfg, now, directory):
     removed = directory / ".deleted"
     due = {day for day in existing if cutoff <= day <= today}
     yesterday = today - timedelta(days=1)
-    if yesterday >= cutoff and db.execute(
-        """SELECT 1 FROM jobs_v2 WHERE day=? AND (
+    if (
+        yesterday >= cutoff
+        and db.execute(
+            """SELECT 1 FROM jobs_v2 WHERE day=? AND (
            (status='verified' AND kind IN ('topic','ordinary','followup','like'))
            OR (status='skipped' AND (kind='activity_skip' OR
                (kind='followup' AND json_extract(job,'$.skip_reason') IS NOT NULL)))) LIMIT 1""",
-        (yesterday.isoformat(),),
-    ).fetchone():
+            (yesterday.isoformat(),),
+        ).fetchone()
+    ):
         due.add(yesterday)
     if now.time() >= publish_at:
         due.add(today)
@@ -195,15 +217,23 @@ def maintain(db, cfg, now, directory):
 
     iso = today.isocalendar()
     cleanup_key = f"activity-report-cleanup-{iso.year}-W{iso.week:02d}"
-    if today.weekday() == cleanup_weekday and now.time() >= publish_at and not db.execute(
-        "SELECT 1 FROM slots_v2 WHERE key=?", (cleanup_key,)
-    ).fetchone():
+    if (
+        today.weekday() == cleanup_weekday
+        and now.time() >= publish_at
+        and not db.execute(
+            "SELECT 1 FROM slots_v2 WHERE key=?", (cleanup_key,)
+        ).fetchone()
+    ):
         for day, path in existing.items():
             if day < cutoff:
                 path.unlink(missing_ok=True)
         if removed.is_dir() and not removed.is_symlink():
             for marker in removed.iterdir():
-                if marker.is_symlink() or not marker.is_file() or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", marker.name):
+                if (
+                    marker.is_symlink()
+                    or not marker.is_file()
+                    or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", marker.name)
+                ):
                     continue
                 try:
                     day = date.fromisoformat(marker.name)

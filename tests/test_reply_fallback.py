@@ -26,6 +26,36 @@ with patch.object(
     import engine as e
 
 
+class TestTopicRouting(unittest.TestCase):
+    def test_preserve_required_labels(self):
+        body = "发在【闲聊】分区。正文"
+        self.assertEqual(e.clean_topic_draft("标题", body, "闲聊", []), "正文")
+        for text, rules in [(body, ["正文必须标注分区"]), ("发在闲聊分区？", [])]:
+            self.assertEqual(e.clean_topic_draft("标题", text, "闲聊", rules), text)
+
+    def test_joint_selection_with_different_review_settings(self):
+        cfg = dict(decision_provider="model", decision_effort="medium", review_effort="high")
+        nested = dict(cfg, review_effort="medium", draft_provider="other")
+        targets = {"2": {"text": "reply"}}
+        with patch.object(e, "feature_config", return_value=nested), patch.object(
+            e, "reply_content", return_value=("top", "answer")
+        ) as decide:
+            self.assertEqual(e.decide_replies(cfg, {}, targets, top=True, nested=True,
+                                              rules="", dry=True), ("top", "answer"))
+            decide.assert_called_once()
+            self.assertTrue(decide.call_args.args[0]["top_level_enabled"])
+            self.assertEqual(decide.call_args.kwargs["nested_route"]["draft_provider"], "other")
+
+    def test_priority_expires(self):
+        db = Mock()
+        db.execute.return_value.fetchone.return_value = (1000,)
+        cfg = {"_board": "test", "own_topic_priority_hours": 4}
+        now = Mock()
+        for ts, expected in [(999, False), (1000, True), (15399, True), (15400, False)]:
+            now.timestamp.return_value = ts
+            self.assertEqual(e.fresh_topic_comment(db, cfg, "1", now), expected)
+
+
 class TestReplyFallback(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

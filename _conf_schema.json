@@ -462,6 +462,12 @@
         "type": "string",
         "default": "",
         "hint": "留空自动识别本吧置顶规则并跨页读取楼主正文。也可在「分区与规则」指定帖子。"
+      },
+      "topic_humor_prompt": {
+        "type": "text",
+        "description": "轻松讨论和接梗帖的收尾",
+        "placeholder": "仅对玩笑、接梗和轻松讨论：如果第一句已经有笑点，允许就此收尾。续写必须多出一个新动作、场景或意外后果。不要拆解笑点、复述前提、分两种情况解释同一句话。问题已在标题里时，正文无需再问一遍。分区要求提问时只留一个自然的问题。具体长度和格式按吧规。攻略、求助、经验分享等内容保留必要信息。",
+        "default": ""
       }
     }
   },
@@ -795,7 +801,7 @@
         "type": "int",
         "description": "普通通知默认跟进概率（%）",
         "default": 40,
-        "hint": "未命中时段时采用。抽中后由决策模型判断。"
+        "hint": "未命中时段时的基础概率。0% 不跟进，开启语境判断后其他概率可随来信调整。"
       },
       "notice_probability_windows": {
         "type": "list",
@@ -914,6 +920,48 @@
         "description": "本人新帖优先跟进时长（小时）",
         "default": 4,
         "hint": "0 关闭，最多 24 小时。插件确认发帖后，直接评论交给模型逐条判断。仍遵守零概率时段、跟进额度和间隔。"
+      },
+      "notice_context_enabled": {
+        "type": "bool",
+        "description": "按语境调整普通通知概率",
+        "default": true,
+        "hint": "先判断来信价值，再对值得回复的通知抽取。关闭后按时段先抽取。"
+      },
+      "mention_context_enabled": {
+        "type": "bool",
+        "description": "允许模型跳过重复的 @",
+        "default": false,
+        "hint": "默认直接 @ 优先拟稿。开启后先判断语境，不参与时段抽取或普通通知额度。"
+      },
+      "notice_question_floor": {
+        "type": "int",
+        "description": "具体追问的最低抽取概率（%）",
+        "default": 100,
+        "hint": "仅针对模型认可且时段概率非零的普通来信。范围 0 至 100。"
+      },
+      "notice_new_floor": {
+        "type": "int",
+        "description": "新信息或纠错的最低抽取概率（%）",
+        "default": 85,
+        "hint": "仅针对模型认可且时段概率非零的普通来信。范围 0 至 100。"
+      },
+      "notice_play_floor": {
+        "type": "int",
+        "description": "可接出新笑点的最低抽取概率（%）",
+        "default": 75,
+        "hint": "仅针对模型认可且时段概率非零的普通来信。范围 0 至 100。"
+      },
+      "notice_chat_retention": {
+        "type": "int",
+        "description": "普通闲聊每轮保留概率（%）",
+        "default": 60,
+        "hint": "每多一条同串历史回复，剩余概率乘以该比例。100 表示不衰减。本人新帖优先期内直接评论不衰减。"
+      },
+      "notice_context_prompt": {
+        "type": "text",
+        "description": "通知语境判断",
+        "default": "",
+        "placeholder": "结合当前来信、主帖和同一串的已发回复，判断这次是否值得继续。intent填question表示可具体回答的追问，new表示新事实或纠错，play表示能接出新笑点，chat表示普通闲聊，repeat表示纯附和、礼貌收尾、无新意的反复套话。反问或带问号不必然是提问。具体新问题优先，不能仅因来回轮数多而忽略。对方已经讲完的梗，没有新角度就选skip。不要照搬来信的文风。"
       }
     }
   },
@@ -1374,6 +1422,12 @@
                 "description": "规则帖标题关键词（可选）",
                 "default": "",
                 "hint": "只核对本吧。留空时自动识别置顶规则帖。填写时要求规则帖标题包含该词。"
+              },
+              "topic_humor_prompt": {
+                "type": "text",
+                "description": "轻松讨论和接梗帖的收尾",
+                "placeholder": "仅对玩笑、接梗和轻松讨论：如果第一句已经有笑点，允许就此收尾。续写必须多出一个新动作、场景或意外后果。不要拆解笑点、复述前提、分两种情况解释同一句话。问题已在标题里时，正文无需再问一遍。分区要求提问时只留一个自然的问题。具体长度和格式按吧规。攻略、求助、经验分享等内容保留必要信息。",
+                "default": ""
               }
             },
             "collapsed": true
@@ -1710,7 +1764,7 @@
                 "type": "int",
                 "description": "普通通知默认跟进概率（%）",
                 "default": 40,
-                "hint": "未命中时段时采用。抽中后由决策模型判断。"
+                "hint": "未命中时段时的基础概率。0% 不跟进，开启语境判断后其他概率可随来信调整。"
               },
               "notice_probability_windows": {
                 "type": "list",
@@ -1829,6 +1883,48 @@
                 "description": "本人新帖优先跟进时长（小时）",
                 "default": 4,
                 "hint": "0 关闭，最多 24 小时。插件确认发帖后，直接评论交给模型逐条判断。仍遵守零概率时段、跟进额度和间隔。"
+              },
+              "notice_context_enabled": {
+                "type": "bool",
+                "description": "按语境调整普通通知概率",
+                "default": true,
+                "hint": "先判断来信价值，再对值得回复的通知抽取。关闭后按时段先抽取。"
+              },
+              "mention_context_enabled": {
+                "type": "bool",
+                "description": "允许模型跳过重复的 @",
+                "default": false,
+                "hint": "默认直接 @ 优先拟稿。开启后先判断语境，不参与时段抽取或普通通知额度。"
+              },
+              "notice_question_floor": {
+                "type": "int",
+                "description": "具体追问的最低抽取概率（%）",
+                "default": 100,
+                "hint": "仅针对模型认可且时段概率非零的普通来信。范围 0 至 100。"
+              },
+              "notice_new_floor": {
+                "type": "int",
+                "description": "新信息或纠错的最低抽取概率（%）",
+                "default": 85,
+                "hint": "仅针对模型认可且时段概率非零的普通来信。范围 0 至 100。"
+              },
+              "notice_play_floor": {
+                "type": "int",
+                "description": "可接出新笑点的最低抽取概率（%）",
+                "default": 75,
+                "hint": "仅针对模型认可且时段概率非零的普通来信。范围 0 至 100。"
+              },
+              "notice_chat_retention": {
+                "type": "int",
+                "description": "普通闲聊每轮保留概率（%）",
+                "default": 60,
+                "hint": "每多一条同串历史回复，剩余概率乘以该比例。100 表示不衰减。本人新帖优先期内直接评论不衰减。"
+              },
+              "notice_context_prompt": {
+                "type": "text",
+                "description": "通知语境判断",
+                "default": "",
+                "placeholder": "结合当前来信、主帖和同一串的已发回复，判断这次是否值得继续。intent填question表示可具体回答的追问，new表示新事实或纠错，play表示能接出新笑点，chat表示普通闲聊，repeat表示纯附和、礼貌收尾、无新意的反复套话。反问或带问号不必然是提问。具体新问题优先，不能仅因来回轮数多而忽略。对方已经讲完的梗，没有新角度就选skip。不要照搬来信的文风。"
               }
             },
             "collapsed": true

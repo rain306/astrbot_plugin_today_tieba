@@ -482,7 +482,9 @@ class Console:
                                 )
                                 if x
                             ),
-                            body=str(j.get("body") or j.get("reason") or "")[:1400],
+                            body=str(j.get("body") or j.get("skip_reason") or j.get("reason") or "")[:1400],
+                            context=j.get("notice_context") if k=="followup" else None,
+                            notice=j.get("notice_kind") if k=="followup" else None,
                             label=state,
                             media=(
                                 "meme"

@@ -818,6 +818,10 @@ async function historyPage(n){
     if(x.media)tags.push(x.media==='meme'?zh('图片表情包','Meme'):zh('配图','Drawing'))
     block.append(s(tags.join(' · ')))
    }
+   if(!learn&&x.notice){
+    const q=x.context
+    block.append(s((x.notice==='mention'?'@':'普通通知')+(q?' · '+q.intent+' · '+zh('同串已回 ','Previous ')+q.previous+zh(' 次 · 抽取 ',' · Chance ')+q.base+'% → '+q.effective+'%':'')))
+   }
    if(learn)block.append(button(zh('换个话题测试','Try another topic'),()=>{seed=x.title;go('test')},'mini'))
    area.append(block)
   }

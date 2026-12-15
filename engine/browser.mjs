@@ -587,6 +587,36 @@ async function attachNative(page, names, plain, useToolbar) {
       await page.call('Input.insertText', {text:'#'});
     }
     await waitForWithin(page, 15000, markerReady, prefix);
+    if (!useToolbar) {
+      const menuOpen = () => [...document.querySelectorAll('.topic-list')]
+        .some(n => n.getClientRects().length);
+      const opened = await waitForWithin(page, 5500, menuOpen).catch(() => false);
+      if (!opened) {
+        if (await page.evalInPage(verificationVisible)) throw Error('verification');
+        // Undo only the marker we just inserted, never user text or an existing tag.
+        const canUndo = await page.evalInPage((expected) => {
+          const el = document.querySelector('#tb-editor-content .ql-editor');
+          const sel = window.getSelection();
+          if (!el || document.activeElement !== el || !sel?.isCollapsed ||
+              !el.lastElementChild?.contains(sel.anchorNode) ||
+              [...document.querySelectorAll('.topic-list')].some(n => n.getClientRects().length)) return false;
+          const node = sel.anchorNode;
+          return node.nodeType === 3 && sel.anchorOffset === node.length && node.data.endsWith('#') &&
+            [...el.children].map(p => p.textContent.replace(/\u00a0/g, ' ')).join('\n') === expected + '#';
+        }, prefix);
+        if (canUndo) {
+          for (const type of ['keyDown', 'keyUp']) {
+            await page.call('Input.dispatchKeyEvent', {type, key:'Backspace', code:'Backspace', windowsVirtualKeyCode:8});
+          }
+          await waitForWithin(page, 3500, expected => {
+            const el = document.querySelector('#tb-editor-content .ql-editor');
+            return el && [...el.children].map(p => p.textContent.replace(/\u00a0/g, ' ')).join('\n') === expected;
+          }, prefix);
+          await click(page, '#publish .action-btn', '话题');
+          await waitForWithin(page, 15000, markerReady, prefix);
+        }
+      }
+    }
     topicPhase = '话题候选';
     const option = '.topic-list .topic-item .topic-name';
     const custom = '.topic-list .diy-topic .topic-name';

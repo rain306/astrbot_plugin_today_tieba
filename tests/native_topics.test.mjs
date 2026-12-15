@@ -71,3 +71,17 @@ test('fresh editor uses a different picker trigger, no duplicate marker', async 
     assert.deepEqual(events, [toolbar?'话题':'#','#测试#']);
   }
 });
+
+test('recover a missing menu only for a new marker at the end of unchanged text', async () => {
+  for (const [text, offset, expected] of [['内容#',3,true],['内容#',2,false],['改过#',3,false]]) {
+    const node = {nodeType:3, data:text, length:text.length};
+    const el = {lastElementChild:{contains:n=>n===node},children:[{textContent:text}]};
+    const box = {
+      document:{querySelector:()=>el,activeElement:el,querySelectorAll:()=>[]},
+      window:{getSelection:()=>({anchorNode:node,isCollapsed:true,anchorOffset:offset})},
+      prefix:'内容',page:{evalInPage:(fn,arg)=>fn(arg)}
+    };
+    const body = fragment('const canUndo = await page.evalInPage', 'if (canUndo)');
+    assert.equal(await vm.runInNewContext('(async()=>{'+body+'return canUndo})()', box),expected);
+  }
+});

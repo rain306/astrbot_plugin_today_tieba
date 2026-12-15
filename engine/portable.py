@@ -121,6 +121,7 @@ class legacy:
                 "vcode_type",
                 "dispatchStarted",
                 "replyPhase",
+                "topicPhase",
                 "sdkCode",
                 "errorMessage",
                 "elapsed_ms",
@@ -337,7 +338,7 @@ def browser(job, mode, account, *, claim=None):
             account=BROWSER.get("browser_account") or account["name"],
             profile=account["profile"],
         ),
-        220,
+        330 if job.get("kind") == "topic" and mode in ("preview", "publish") else 220,
     )
     for ln in reversed(out.splitlines()):
         if ln.startswith("TIEBA_CDP="):

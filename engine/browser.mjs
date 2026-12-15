@@ -141,8 +141,11 @@ async function openIsolated() {
     } };
 }
 
+let topicPhase = '账号页';
+const pageWait = () => kind === 'topic' ? 45000 : 22000;
+
 async function waitFor(page, fn, ...args) {
-  return waitForWithin(page, 22000, fn, ...args);
+  return waitForWithin(page, pageWait(), fn, ...args);
 }
 
 async function waitForWithin(page, windowMs, fn, ...args) {
@@ -168,6 +171,25 @@ async function navigate(page, url) {
     }, 0);
     return true;
   }, url);
+}
+
+async function loadAccountPage(page) {
+  const ready = () => location.origin === 'https://tieba.baidu.com' &&
+    location.pathname === '/home/main' && document.body?.innerText.includes('编辑资料');
+  await navigate(page, origin + '/home/main');
+  try {
+    await waitFor(page, ready);
+  } catch (error) {
+    // Only a stalled, read-only account page may be reloaded. No submit retry.
+    if (kind !== 'topic' || page.verificationStarted ||
+        await page.evalInPage(verificationVisible).catch(() => true)) throw error;
+    const stalled = await page.evalInPage(() => location.href === 'about:blank' ||
+      (location.origin === 'https://tieba.baidu.com' && location.pathname === '/home/main' &&
+       !document.querySelector('input[type=password]') && !document.body?.innerText.includes('登录')));
+    if (!stalled) throw error;
+    await navigate(page, origin + '/home/main');
+    await waitForWithin(page, 30000, ready);
+  }
 }
 
 async function controlPoint(page, selector, label) {
@@ -406,7 +428,7 @@ async function openBoard(page, tab = null) {
   const query = new URLSearchParams({ kw: forum });
   if (tab) query.set('tab', tab);
   await navigate(page, origin + '/f?' + query);
-  await waitForWithin(page, 30000, time => performance.timeOrigin !== time, previousTime);
+  await waitForWithin(page, Math.max(30000, pageWait()), time => performance.timeOrigin !== time, previousTime);
   await waitFor(page, boardEvidence, forum);
 }
 
@@ -430,7 +452,7 @@ function topicTabEvidence(board, section, tab) {
     href.searchParams.get('kw') === board && href.searchParams.get('tab') === tab;
 }
 
-function topicComposer(board, titleExpected, bodyExpected, target, section = null, imageUrl = null) {
+function topicComposer(board, titleExpected, bodyExpected, target, section = null, imageUrl = null, names = []) {
   const url = new URL(location.href);
   if (url.origin !== 'https://tieba.baidu.com' || url.pathname !== '/f' ||
       url.searchParams.getAll('kw').length !== 1 || url.searchParams.get('kw') !== board ||
@@ -487,6 +509,8 @@ function topicComposer(board, titleExpected, bodyExpected, target, section = nul
     if (children.some(child => child.nodeName !== 'P' || child.querySelector('img,video,audio,iframe,a'))) return null;
     return children.map(paragraph => paragraph.textContent.replace(/\u00a0/g, ' ')).join('\n');
   };
+  const activeTags = [...body.querySelectorAll('span.topic-inline')];
+  if(activeTags.length!==names.length||activeTags.some((n,i)=>n.dataset.value!==names[i]||n.contentEditable!=='false'||n.textContent!=='#'+names[i]+'#'))return null;
   if (editorText(title) !== titleExpected || editorText(body, imageUrl) !== bodyExpected) return null;
   if (target === 'title' || target === 'body') {
     const editor = target === 'title' ? title : body;
@@ -503,12 +527,105 @@ function topicComposer(board, titleExpected, bodyExpected, target, section = nul
   return button.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
 }
 
+function topicNames() {
+  const list = tiebaJob.nativeTopics ?? [];
+  if (!Array.isArray(list) || list.length > 3 || new Set(list).size !== list.length ||
+      list.some(t=>typeof t!=='string'||t.trim()!==t||![...t].length||[...t].length>30||/[#<>\p{Cc}]/u.test(t))) throw Error('invalid topic labels');
+  return list;
+}
+
+// Ignore only editor caret markers at the boundary. Final body checks stay exact.
+function markerReady(prefix) {
+  const el = document.querySelector('#tb-editor-content .ql-editor');
+  if (!el) return false;
+  const text = [...el.children].map(p => p.textContent.replace(/\u00a0/g, ' ')).join('\n');
+  return text.replace(/[\u200B\uFEFF]+$/u, '').trimEnd() === prefix + '#';
+}
+
+function uniqueOption(selector, label) {
+  const rows = [...document.querySelectorAll(selector)].filter(n =>
+    n.getClientRects().length && n.innerText.trim() === label);
+  return rows.length === 1;
+}
+
+async function attachNative(page, names, plain) {
+  let prefix = plain;
+  for (const [i, name] of names.entries()) {
+    topicPhase = '话题入口';
+    if (await page.evalInPage(verificationVisible)) throw Error('verification');
+    await waitForWithin(page, 8000, (expected) => {
+      const el = document.querySelector('#tb-editor-content .ql-editor');
+      if (!el || !el.isContentEditable || !el.getClientRects().length) return false;
+      if ([...el.children].map(p => p.textContent.replace(/\u00a0/g, ' ')).join('\n') !== expected) return false;
+      el.focus();
+      return el === document.activeElement;
+    }, prefix);
+    await delay(450);
+    for (const type of ['keyDown', 'keyUp']) {
+      await page.call('Input.dispatchKeyEvent', {type, key:'End', code:'End', windowsVirtualKeyCode:35, modifiers:2});
+    }
+    topicPhase = '话题按钮';
+    await waitForWithin(page, 6000, uniqueOption, '#publish .action-btn', '话题');
+    await click(page, '#publish .action-btn', '话题');
+    topicPhase = '话题光标';
+    const label = '#' + name + '#';
+    await delay(650);
+    await waitForWithin(page, 15000, markerReady, prefix);
+    topicPhase = '话题候选';
+    const option = '.topic-list .topic-item .topic-name';
+    const custom = '.topic-list .diy-topic .topic-name';
+    let selector = option;
+    // Give recommendations time to arrive before typing a search term.
+    const visible = await waitForWithin(page, 2000, uniqueOption, option, label).catch(() => false);
+    if (!visible) {
+      if (await page.evalInPage(verificationVisible)) throw Error('verification');
+      if (!await page.evalInPage(markerReady, prefix)) throw Error('topic marker changed');
+      await page.call('Input.insertText', {text:name});
+      if (!await waitForWithin(page, 6000, uniqueOption, option, label).catch(() => false)) {
+        if (!(tiebaJob.observedTopics || []).includes(name)) throw Error('no native match');
+        selector = custom;
+        await waitForWithin(page, 5000, uniqueOption, selector, label);
+      }
+    }
+    await click(page, selector, label);
+    topicPhase = '话题标签';
+    await waitForWithin(page, 10000, (wanted) => {
+      const nodes = [...document.querySelectorAll('#tb-editor-content .ql-editor span.topic-inline')];
+      return nodes.length === wanted.length && nodes.every((n,j) =>
+        n.contentEditable === 'false' && n.dataset.value === wanted[j] && n.textContent === '#'+wanted[j]+'#');
+    }, names.slice(0,i+1));
+    prefix += label;
+  }
+}
+
+async function verifyNative(page,candidate,names) {
+  await navigate(page,origin+'/p/'+candidate);
+  return waitForWithin(page,45000,(tid,expected)=>{
+    if(location.origin!=='https://tieba.baidu.com'||location.pathname!=='/p/'+tid)return false;
+    const main=[...document.querySelectorAll('.pb-content-wrap')].find(n=>n.getClientRects().length);
+    if(!main)return false;
+    const links=[...main.querySelectorAll('a.pb-link[href]')].filter(n=>n.getClientRects().length);
+    return expected.every(t=>links.some(n=>{
+      const u=new URL(n.href,location.href);
+      return u.origin===location.origin&&u.pathname==='/mo/q/hotMessage'&&u.searchParams.get('topic_name')===t&&n.innerText.trim()==='#'+t+'#';
+    }));
+  },candidate,names);
+}
+
+function canReopenEditor(phase, hasReceipt, verification, elapsed) {
+  return !hasReceipt && !verification && elapsed < 110000 &&
+    ['发帖编辑器', '话题入口', '话题按钮', '话题光标', '话题候选', '话题标签'].includes(phase);
+}
+
 async function topic(page, file, reserve) {
+  const names=topicNames();
   const contents = [forum, title, body];
+  if(names.length) contents.push(names);
   if (section) contents.push(section, sectionTab ?? null);
   if (attachment) contents.push(attachmentName.exec(attachment)[1]);
   const digest = createHash('sha256').update(JSON.stringify(contents)).digest('hex');
   const sectionReceipt = section ? { section, ...(sectionTab ? { sectionTab } : {}) } : {};
+  if(names.length)sectionReceipt.nativeTopics=names;
   if (mode === 'readback') {
     const receipt = JSON.parse(await readFile(file, 'utf8'));
     if (receipt.kind !== 'topic' || receipt.digest !== digest) {
@@ -516,10 +633,12 @@ async function topic(page, file, reserve) {
     }
     return report('pending_mcp_readback', sectionReceipt);
   }
+  topicPhase = '贴吧分区';
   await openBoard(page, sectionTab);
   if (sectionTab) await waitFor(page, topicTabEvidence, forum, section, sectionTab);
   if (await page.evalInPage(topicTitleOnBoard, title)) throw Error('same topic title already visible');
   await click(page, '.top-bar-wrapper .add-post .add-btn.button-wrapper--add-post', '发贴');
+  topicPhase = '发帖编辑器';
   const boardPicker = '#publish .form-section .search-warp input.search-box[placeholder="选择吧"]';
   const boardField = await waitForWithin(page, 50000, topicComposer, forum, '', '', 'board-picker', section);
   if (!boardField.selected) {
@@ -527,6 +646,7 @@ async function topic(page, file, reserve) {
     const boardOption = '#publish .search-bottom .forum-item .forum-card-title .name';
     await waitFor(page, (selector, board) => [...document.querySelectorAll(selector)].some(node =>
       node.getClientRects().length && node.innerText.trim() === board), boardOption, forum);
+    await waitForWithin(page,10000, (sel,f)=>[...document.querySelectorAll(sel)].filter(x=>x.getClientRects().length&&x.innerText.trim()===f).length===1,boardOption,forum);
     await click(page, boardOption, forum);
   }
   if (section) {
@@ -538,16 +658,21 @@ async function topic(page, file, reserve) {
   await waitFor(page, topicComposer, forum, '', '', 'title', section);
   await page.call('Input.insertText', { text: title });
   await waitFor(page, topicComposer, forum, title, '', 'body', section);
-  await page.call('Input.insertText', { text: body });
-  await waitFor(page, topicComposer, forum, title, body, 'submit', section);
+  topicPhase = '正文输入';
+  const plain = names.length ? body.slice(0,-names.map(t=>'#'+t+'#').join('').length) : body;
+  if(!plain.trim() || plain+names.map(t=>'#'+t+'#').join('')!==body)throw Error('tag text mismatch');
+  await page.call('Input.insertText', { text: plain });
+  if(names.length)await attachNative(page,names,plain);
+  topicPhase = '发布前核对';
+  await waitFor(page, topicComposer, forum, title, body, 'submit', section, null, names);
   const media = attachment ? await attachTopicImage(page, attachment) : null;
-  if (media) await waitFor(page, topicComposer, forum, title, body, 'submit', section, media.imageUrl);
+  if (media) await waitFor(page, topicComposer, forum, title, body, 'submit', section, media.imageUrl,names);
   if (mode === 'preview') return report('preview_ready', { sent: false, ...sectionReceipt, ...(media ? { media } : {}) });
   if (mode !== 'publish') throw Error('topic publish mode required');
   if (await page.evalInPage(topicTitleOnBoard, title)) throw Error('same topic title already visible');
   await writeFile(file, JSON.stringify({ kind: 'topic', digest, ...(media ? { media } : {}) }), { mode: 0o600, flag: 'wx' });
   reserve();
-  const button = await page.evalInPage(topicComposer, forum, title, body, 'submit', section, media?.imageUrl ?? null);
+  const button = await page.evalInPage(topicComposer, forum, title, body, 'submit', section, media?.imageUrl ?? null,names);
   if (!button) throw Error('topic composer changed before submission');
   page.replies.clear();
   await press(page, button);
@@ -870,7 +995,10 @@ async function verifyTopicSection(page) {
       });
     });
   }, title, candidate, section);
-  report('section_verified', { tid: candidate, section, sectionTab });
+  topicPhase = '话题回读';
+  const names=topicNames();
+  if(names.length)await verifyNative(page,candidate,names);
+  report('section_verified', { tid: candidate, section, sectionTab,nativeTopics:names });
 }
 
 function likeControl(parent, child, name, wantPoint) {
@@ -975,22 +1103,40 @@ if (!Number.isInteger(slot) || slot < 1 || slot > 6) throw Error('invalid reply 
 const file = 'v2-' + key + (slot > 1 ? '.web-' + slot : '') + '.attempt.json';
 let page;
 let reserved = false;
+const startedAt = Date.now();
 try {
   page = await openIsolated();
   replyPhase='browser_account';
-  await navigate(page,origin+'/home/main');
-  await waitFor(page,()=>location.origin==='https://tieba.baidu.com'&&location.pathname==='/home/main'&&document.body.innerText.includes('编辑资料'));
+  await loadAccountPage(page);
   if (!await sameWebUser(page,input.profile)) throw Error('identity mismatch');
   if(isReply)page.observeReply();
   if (kind !== 'sign' && mode !== 'readback') {
     await page.call('Page.bringToFront').catch(() => {});
   }
   if (mode === 'topic_catalog' && kind === 'topic') await topicCatalog(page);
-  else if (mode === 'topic_section' && kind === 'topic') await verifyTopicSection(page);
+  else if (mode === 'topic_section' && kind === 'topic') { topicPhase = '分区回读'; await verifyTopicSection(page); }
   else if (mode === 'rules' && kind === 'topic') await forumPublicationRules(page);
   else if (mode === 'rules') throw Error('rules mode requires topic');
   else if (kind === 'sign') await sign(page, file);
-  else if (kind === 'topic') await topic(page, file, () => { reserved = true; });
+  else if (kind === 'topic') {
+    const prepare = () => topic(page, file, () => { reserved = true; });
+    try {
+      await prepare();
+    } catch (error) {
+      // These phases precede both receipt reservation and the publish click.
+      const receipt = reserved || await readFile(file).then(() => true, e => e.code !== 'ENOENT');
+      const challenge = error.message === 'verification' || page.verificationStarted ||
+        await page.evalInPage(verificationVisible).catch(() => true);
+      if (!canReopenEditor(topicPhase, receipt, challenge, Date.now() - startedAt)) throw error;
+      await page.close();
+      topicPhase = '账号页';
+      page = await openIsolated();
+      await loadAccountPage(page);
+      if (!await sameWebUser(page, input.profile)) throw Error('identity mismatch');
+      await page.call('Page.bringToFront').catch(() => {});
+      await prepare();
+    }
+  }
   else if (kind === 'like') await like(page, file, () => { reserved = true; });
   else await reply(page, file, () => { reserved = true; });
 } catch (error) {
@@ -1003,7 +1149,7 @@ try {
     const reason = error.message === 'identity mismatch' ? 'account_mismatch'
       : error.message === 'same reply already visible' ? 'already_visible'
       : 'browser_operation_failed';
-    report(attempted || mode === 'readback' ? 'unknown' : 'blocked_before_click', { reason });
+    report(attempted || mode === 'readback' ? 'unknown' : 'blocked_before_click', { reason, ...(kind === 'topic' ? {topicPhase} : {}) });
   }
 } finally {
   if (page) await page.close();

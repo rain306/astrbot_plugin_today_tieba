@@ -1740,7 +1740,7 @@ def topic_readback(cfg, job):
     if job.get("section"):
         target = {
             k: job[k]
-            for k in ("key", "kind", "title", "body", "section", "sectionTab", "forum")
+            for k in ("key", "kind", "title", "body", "section", "sectionTab", "forum", "nativeTopics")
             if k in job
         }
         target["candidateTid"] = tid
@@ -1752,6 +1752,7 @@ def topic_readback(cfg, job):
             evidence.get("state") != "section_verified"
             or evidence.get("tid") != tid
             or evidence.get("section") != job["section"]
+            or evidence.get("nativeTopics", []) != job.get("nativeTopics", [])
         ):
             return {"state": "unknown", "tid": tid, "body_verified": True}
     return {
@@ -2943,6 +2944,20 @@ def clean_topic_draft(title, body, section, rules):
     return body[notice.end():].strip()
 
 
+def native_suffix(body, limit):
+    """Preserve approved copy. Only a contiguous suffix belongs in the picker."""
+    tags = re.findall(r"#([^#\r\n]{1,40})#", body)
+    if not tags or not body.endswith("#" + tags[-1] + "#"):
+        return []
+    suffix = "".join("#" + tag + "#" for tag in tags)
+    if (not body.endswith(suffix) or not body[:-len(suffix)].strip()
+            or len(tags) > min(3, int(limit)) or len(set(tags)) != len(tags)
+            or any(not 2 <= len(tag) <= 30 or tag != tag.strip()
+                   or re.search(r"[\x00-\x1f\x7f]", tag) for tag in tags)):
+        return None
+    return tags
+
+
 def chat_topic(db, cfg, day, request, *, dry=False):
     automatic = bool(request.get("auto"))
     if (
@@ -3183,6 +3198,12 @@ def chat_topic(db, cfg, day, request, *, dry=False):
             "未发布。理由：" + gate["reason"][:160],
             {"title": title, "section": section, "forum": board_scope(cfg)},
         )
+    if section and cfg.get("native_topics_enabled", True):
+        names = native_suffix(job["body"], cfg.get("native_topic_limit", 2))
+        if names is None:
+            return "skipped", "请检查末尾话题的数量、重复项和连续格式。", {}
+        if names:
+            job["nativeTopics"] = names
     if dry:
         return (
             "preview_ready",
@@ -3198,7 +3219,7 @@ def chat_topic(db, cfg, day, request, *, dry=False):
         return "disabled", "贴吧写入当前不可用。", {}
     publish_job = {
         k: job[k]
-        for k in ("key", "kind", "title", "body", "section", "sectionTab", "forum")
+        for k in ("key", "kind", "title", "body", "section", "sectionTab", "forum", "nativeTopics")
         if job.get(k)
     }
     prepared = None
@@ -3296,6 +3317,8 @@ def chat_topic(db, cfg, day, request, *, dry=False):
         "blocked_before_click": "贴吧页面未能完成发帖准备。",
         "unknown": "发帖结果暂时无法完全核实，请以回读为准。",
     }
+    if receipt.get("topicPhase") and receipt["state"] == "blocked_before_click":
+        notes["blocked_before_click"] = f"未点击发布，未能完成「{receipt['topicPhase']}」核对。"
     return receipt["state"], notes.get(receipt["state"], "已处理贴吧发帖任务。"), fields
 
 

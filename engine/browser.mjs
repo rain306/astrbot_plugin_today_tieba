@@ -548,7 +548,7 @@ function uniqueOption(selector, label) {
   return rows.length === 1;
 }
 
-async function attachNative(page, names, plain) {
+async function attachNative(page, names, plain, useToolbar) {
   let prefix = plain;
   for (const [i, name] of names.entries()) {
     topicPhase = '话题入口';
@@ -564,12 +564,28 @@ async function attachNative(page, names, plain) {
     for (const type of ['keyDown', 'keyUp']) {
       await page.call('Input.dispatchKeyEvent', {type, key:'End', code:'End', windowsVirtualKeyCode:35, modifiers:2});
     }
-    topicPhase = '话题按钮';
-    await waitForWithin(page, 6000, uniqueOption, '#publish .action-btn', '话题');
-    await click(page, '#publish .action-btn', '话题');
     topicPhase = '话题光标';
     const label = '#' + name + '#';
-    await delay(650);
+    const atEnd = await page.evalInPage(() => {
+      const el = document.querySelector('#tb-editor-content .ql-editor');
+      if (!el || document.activeElement !== el || !el.lastElementChild) return false;
+      const range = document.createRange();
+      range.selectNodeContents(el.lastElementChild);
+      range.collapse(false);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return selection.isCollapsed && el.contains(selection.anchorNode);
+    });
+    if (!atEnd) throw Error('topic caret unavailable');
+    if (useToolbar) {
+      topicPhase = '话题按钮';
+      await waitForWithin(page, 6000, uniqueOption, '#publish .action-btn', '话题');
+      await click(page, '#publish .action-btn', '话题');
+      topicPhase = '话题光标';
+    } else {
+      await page.call('Input.insertText', {text:'#'});
+    }
     await waitForWithin(page, 15000, markerReady, prefix);
     topicPhase = '话题候选';
     const option = '.topic-list .topic-item .topic-name';
@@ -617,7 +633,7 @@ function canReopenEditor(phase, hasReceipt, verification, elapsed) {
     ['发帖编辑器', '话题入口', '话题按钮', '话题光标', '话题候选', '话题标签'].includes(phase);
 }
 
-async function topic(page, file, reserve) {
+async function topic(page, file, reserve, useToolbar) {
   const names=topicNames();
   const contents = [forum, title, body];
   if(names.length) contents.push(names);
@@ -662,7 +678,7 @@ async function topic(page, file, reserve) {
   const plain = names.length ? body.slice(0,-names.map(t=>'#'+t+'#').join('').length) : body;
   if(!plain.trim() || plain+names.map(t=>'#'+t+'#').join('')!==body)throw Error('tag text mismatch');
   await page.call('Input.insertText', { text: plain });
-  if(names.length)await attachNative(page,names,plain);
+  if(names.length)await attachNative(page,names,plain,useToolbar);
   topicPhase = '发布前核对';
   await waitFor(page, topicComposer, forum, title, body, 'submit', section, null, names);
   const media = attachment ? await attachTopicImage(page, attachment) : null;
@@ -1119,9 +1135,9 @@ try {
   else if (mode === 'rules') throw Error('rules mode requires topic');
   else if (kind === 'sign') await sign(page, file);
   else if (kind === 'topic') {
-    const prepare = () => topic(page, file, () => { reserved = true; });
+    const prepare = useToolbar => topic(page, file, () => { reserved = true; }, useToolbar);
     try {
-      await prepare();
+      await prepare(false);
     } catch (error) {
       // These phases precede both receipt reservation and the publish click.
       const receipt = reserved || await readFile(file).then(() => true, e => e.code !== 'ENOENT');
@@ -1134,7 +1150,7 @@ try {
       await loadAccountPage(page);
       if (!await sameWebUser(page, input.profile)) throw Error('identity mismatch');
       await page.call('Page.bringToFront').catch(() => {});
-      await prepare();
+      await prepare(true);
     }
   }
   else if (kind === 'like') await like(page, file, () => { reserved = true; });

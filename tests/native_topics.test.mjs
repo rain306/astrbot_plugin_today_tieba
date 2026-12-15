@@ -53,3 +53,21 @@ test('ambiguous or hidden topic results are never selected', () => {
   rows.push(rows[1]);
   assert.ok(!match());
 });
+
+test('fresh editor uses a different picker trigger, no duplicate marker', async () => {
+  for (const toolbar of [false,true]) {
+    const events = [];
+    const box = {
+      topicPhase:'', verificationVisible: () => false,
+      delay:async()=>{}, click: async (_,sel,label)=>events.push(label),
+      waitForWithin:async()=>true,
+    };
+    vm.runInNewContext(fragment('function markerReady', 'async function verifyNative'),box);
+    const page = {
+      evalInPage:async fn=>fn!==box.verificationVisible,
+      call:async (method,data)=>{if(method==='Input.insertText')events.push(data.text);},
+    };
+    await box.attachNative(page,['测试'],'测试正文',toolbar);
+    assert.deepEqual(events, [toolbar?'话题':'#','#测试#']);
+  }
+});

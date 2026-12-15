@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 import activity_records
 import notice_policy
+import topic_relevance
 import inline_faces as faces
 from portable import (
     BASE,
@@ -2735,16 +2736,17 @@ def run_topic_slot(db, cfg, now, slot):
 
 
 def review_topic(cfg, guide, material):
-    return json.loads(
-        model(
-            cfg,
-            "decision",
-            guide,
-            material,
-            cfg["decision_effort"],
-            schema=TOPIC_REVIEW,
-        )
-    )
+    topics = topic_relevance.names(material)
+    schema = TOPIC_REVIEW
+    if topics:
+        schema = topic_relevance.schema(schema, topics)
+        guide += "\n" + (cfg.get("topic_relevance_prompt") or topic_relevance.CHECK)
+        guide += "\n" + topic_relevance.FORMAT
+        material = dict(material, 需要独立核对的话题=topics)
+        material.pop("选题依据", None)
+    verdict = json.loads(model(cfg, "decision", guide, material,
+                               cfg["decision_effort"], schema=schema))
+    return topic_relevance.check(verdict, material, topics) if topics else verdict
 
 
 def topic_budget(db, cfg, day):
@@ -2869,6 +2871,7 @@ def topic_cycle(db, cfg, now, slot, *, dry=False):
             "如果换掉活动名和日期后全文仍然成立，就换一个切入点或不挂话题。"
             "区分普通讨论、提报和评选。只引用材料中可核对的细节，不把他人的经历写成自己的。"
         )
+        prompt += "\n" + topic_relevance.PLAN
         plan_cfg = topic_config(cfg, "plan")
         choice = json.loads(
             model(
@@ -3117,6 +3120,7 @@ def chat_topic(db, cfg, day, request, *, dry=False):
             "改稿时原稿仅供定位问题，不能当作事实来源；保留自然的口气，删去解释包袱的句子。"
         )
         drafting += "\n" + (cfg.get("topic_humor_prompt") or '仅对玩笑、接梗和轻松讨论：如果第一句已经有笑点，允许就此收尾。续写必须多出一个新动作、场景或意外后果。不要拆解笑点、复述前提、分两种情况解释同一句话。问题已在标题里时，正文无需再问一遍。分区要求提问时只留一个自然的问题。具体长度和格式按吧规。攻略、求助、经验分享等内容保留必要信息。')
+        drafting += "\n" + topic_relevance.PLAN
         drafting += prompt_additions(cfg, "content", "topic_draft_prompt")
         body = progress.get("draft", "")
         if not body:

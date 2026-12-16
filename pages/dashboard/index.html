@@ -809,7 +809,7 @@ async function historyPage(n){
   if(filter.options.length===1)for(const k of d.sources||[])filter.add(new Option(zh(names[k]||k,k),k))
   area.replaceChildren(s(d.total+zh(' 条 · 第 ',' results · page ')+(offset/25+1)))
   for(const x of d.rows){
-   const block=box(line(x.title,zh(names[x.source]||x.source,x.source),x.label,x.label==='已采纳'||x.label==='verified'),el('p',x.body,'body'))
+   const block=box(line(x.title,zh(names[x.source]||x.source,x.source),x.otherDialogue?zh('正常跳过','Skipped'):x.label,x.otherDialogue||x.label==='已采纳'||x.label==='verified'),el('p',x.body,'body'))
    if(!learn&&x.level){
     const text=block.querySelector('p.body')
     if(text)text.textContent=x.body.replace(/#\(([^()\n]{1,32})\)/g,'〔$1〕')
@@ -820,6 +820,7 @@ async function historyPage(n){
    }
    if(!learn&&x.notice){
     const q=x.context
+    if(x.otherDialogue)block.append(s(zh('旁人对话 · 未调用模型 · 不占回复额度','Other participants · No model call or reply quota used')))
     block.append(s((x.notice==='mention'?'@':'普通通知')+(q?' · '+q.intent+' · '+zh('同串已回 ','Previous ')+q.previous+zh(' 次 · 抽取 ',' · Chance ')+q.base+'% → '+q.effective+'%':'')))
    }
    if(learn)block.append(button(zh('换个话题测试','Try another topic'),()=>{seed=x.title;go('test')},'mini'))

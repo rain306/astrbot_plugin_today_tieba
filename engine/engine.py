@@ -54,6 +54,7 @@ READ_PARAMS = {
     "tieba_dialogues",
     "tieba_thread_tree",
     "tieba_sub_replies",
+    "tieba_notice_floor",
 }
 last_tieba_request = 0.0
 GATE = {
@@ -3757,13 +3758,33 @@ def unique_notifications(feeds, minimum, actor, now):
     )
 
 
+def notice_error(error):
+    # Never forward raw exception messages, credentials or user content.
+    label = {"notice_verification": "verification", "notice_deleted": "deleted",
+             "parent mismatch": "floor_mismatch", "forum or thread mismatch": "scope_mismatch",
+             "notice_missing": "not_visible", "notice_author": "author_mismatch",
+             "notice_empty": "empty", "notice_recipient": "recipient_unknown",
+             "invalid parent": "invalid_quote"}.get(str(error))
+    if label:
+        return label
+    if isinstance(error, (TimeoutError, subprocess.TimeoutExpired)):
+        return "timeout"
+    if isinstance(error, OSError) or type(error).__name__ in (
+        "ClientConnectorError", "ServerDisconnectedError", "ConnectError", "ReadError"
+    ):
+        return "network"
+    if "SDK 未返回内容" in str(error):
+        return "sdk_error"
+    return "read_error"
+
+
 def notification_target(db, cfg, item, actor):
     tid, pid, quote = item["tid"], item["pid"], item["quote"]
     former_reply = ""
     parent = pid
     if item["type"] == "comment":
         if not legacy.public_id(quote):
-            return None
+            raise ValueError("invalid parent")
         found = db.execute(
             "SELECT job FROM jobs_v2 WHERE pid=? AND status='verified' LIMIT 1",
             (quote,),
@@ -3773,20 +3794,37 @@ def notification_target(db, cfg, item, actor):
         if source and source.get("tid") == tid:
             parent = source.get("parent") or quote
             former_reply = source.get("body", "")
-    visible = read(cfg, "tieba_sub_replies", tid=tid, pid=parent)
+    visible = _read(cfg, "tieba_notice_floor", tid=tid, pid=parent)
+    actual = visible["parent"]["pid"]
+    if not legacy.public_id(actual) or (item["type"] == "post" and actual != pid):
+        raise ValueError("parent mismatch")
+    if item["type"] == "comment" and actual == pid:
+        raise ValueError("parent mismatch")
+    if parent != actual:
+        former_reply = ""
+    parent = actual
     event = (
         visible["parent"]
         if pid == parent
         else next((row for row in visible["rows"] if row["pid"] == pid), None)
     )
-    if not event or event["author_id"] != item["author"] or not event["text"]:
-        return None
+    if not event:
+        raise ValueError("notice_missing")
+    if event["author_id"] != item["author"]:
+        raise ValueError("notice_author")
+    if not event["text"]:
+        raise ValueError("notice_empty")
     if item["channel"] == "reply" and pid != parent:
+        recipient = event["reply_to_id"]
+        if recipient == "0":
+            recipient = visible["parent"]["author_id"]
+        if not re.fullmatch(r"[1-9][0-9]*", recipient or "") or not re.fullmatch(r"[1-9][0-9]*", actor or ""):
+            raise ValueError("notice_recipient")
         direct = event["reply_to_id"] == actor or (
             event["reply_to_id"] == "0" and visible["parent"]["author_id"] == actor
         )
         if not direct:
-            return None
+            return parent, None, "", visible["parent"]["floor"]
     return parent, event, former_reply, visible["rows"]
 
 
@@ -3833,9 +3871,34 @@ def sdk_followup(db, cfg, state, day):
             if key:
                 note_skip(db, cfg, day, "notify-" + key, "followup", reason)
                 break
+        key = "followup-" + item["pid"]
+        log_key = "notice-read-" + hashlib.sha256(item["pid"].encode()).hexdigest()[:16]
+        board = board_scope(cfg)
+        started = time.monotonic()
         try:
             target = notification_target(db, cfg, item, state["actor"])
-            if target and respond_to_notification(
+        except Exception as error:
+            legacy.log(stage="notification_target_unavailable", key=log_key,
+                       kind="followup", forum=board, state=notice_error(error),
+                       elapsed_ms=round((time.monotonic()-started)*1000),
+                       sdkCode=_diagnostic_error(error).get("sdkCode"))
+            continue
+        if target[1] is None:
+            floor = target[3]
+            skip = dict(key=key, kind="followup", tid=item["tid"], parent=target[0],
+                        child=item["pid"], forum=board, notice_kind="reply",
+                        notice_sources=notice_labels(item["notice_sources"]),
+                        notice_result="other_dialogue", notice_floor=floor,
+                        skip_reason=f"第 {floor} 楼的其他用户在互相回复，未直接回复本账号。")
+            if not has_job(db, key):
+                set_job(db, skip, day, "skipped")
+            legacy.log(stage="notification_other_dialogue", key=log_key, forum=board,
+                       kind="followup", state="skipped", floor=floor)
+            continue
+        legacy.log(stage="notification_target_read", key=log_key, kind="followup",
+                   forum=board, state="resolved")
+        try:
+            if respond_to_notification(
                 db,
                 cfg,
                 day,
@@ -3847,9 +3910,9 @@ def sdk_followup(db, cfg, state, day):
                 return
         except (ValueError, OSError, KeyError, subprocess.SubprocessError) as error:
             legacy.log(
-                stage="notification_target_unavailable",
-                pid=item["pid"],
-                reason=str(error),
+                stage="notification_processing_error", kind="followup",
+                key=key, forum=board, state=notice_error(error),
+                sdkCode=_diagnostic_error(error).get("sdkCode"),
             )
 
 

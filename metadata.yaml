@@ -1,7 +1,7 @@
 name: astrbot_plugin_today_tieba
 display_name: 今日贴吧
 desc: 分吧阅读、按人格拟稿与审核，支持普通回复、楼中楼、通知跟进和签到。可选浏览器增强支持发主帖、点赞与配图。
-version: "v1.0.6"
+version: "v1.0.7"
 author: rain306
 repo: https://github.com/rain306/astrbot_plugin_today_tieba
 category: integration

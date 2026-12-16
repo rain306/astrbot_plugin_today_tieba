@@ -312,3 +312,61 @@ class TestReplyFallback(unittest.TestCase):
         self.assertEqual(self.send()["state"], "unknown")
         self.assertEqual(self.web.call_count, 2)
         self.proof.assert_called_once()
+
+class TestNoticeResolution(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        self.addCleanup(self.db.close)
+        self.db.execute("CREATE TABLE jobs_v2(key TEXT PRIMARY KEY,kind,day,status,job,pid,created)")
+        self.item = dict(pid="12345001", quote="12345002", tid="12345003", type="comment",
+                         author="42", channel="reply", created=int(time.time()))
+        self.visible = dict(parent=dict(pid="12345004", floor=4, author_id="12"),
+                            rows=[dict(pid=self.item["pid"], reply_to_id="23", author_id="42", text="test")])
+        self.feed = dict(ok=True, replies=dict(ok=True, events=[self.item]), mentions=dict(ok=True, events=[]))
+        self.cfg = dict(_board="example", mentions_enabled=True, reply_notifications_enabled=True)
+        self.args = (self.db, self.cfg, dict(actor="91", since=0), "2026-01-01")
+
+    def run_twice(self):
+        with patch.object(e, "sdk_request", return_value=self.feed), patch.object(
+            e, "followup_wait", return_value=("", "")
+        ), patch.object(e.legacy, "log"), patch.object(
+            e, "_read", return_value=self.visible
+        ) as read, patch.object(e, "respond_to_notification") as send:
+            e.sdk_followup(*self.args)
+            e.sdk_followup(*self.args)
+            self.assertEqual(read.call_count, 1)
+            send.assert_not_called()
+
+    def test_other_members_skip_once_allow_later_mention(self):
+        self.run_twice()
+        raw, state = self.db.execute("SELECT job,status FROM jobs_v2").fetchone()
+        self.assertEqual(state, "skipped")
+        self.assertEqual(json.loads(raw)["parent"], self.visible["parent"]["pid"])
+        self.assertTrue(e.notification_pending(self.db, self.item["pid"], True))
+
+    def test_direct_reply_and_mention(self):
+        with patch.object(e,"_read",return_value=self.visible):
+            for mode, recipient in (("mention","23"), ("reply","91"), ("reply","0")):
+                self.item["channel"] = mode
+                self.visible["parent"]["author_id"] = "91"
+                self.visible["rows"][0]["reply_to_id"] = recipient
+                target = e.notification_target(self.db, self.cfg, self.item, "91")
+                self.assertEqual(target[0], "12345004")
+                self.assertEqual(target[1]["pid"], self.item["pid"])
+
+    def test_missing_and_mismatch_never_cached_as_skips(self):
+        with patch.object(e,"_read",return_value=self.visible):
+            for reason, changes in (("notice_author",dict(author="43")),
+                                    ("parent mismatch",dict(type="post")),
+                                    ("notice_missing",dict(pid="12345999"))):
+                with self.assertRaisesRegex(ValueError, reason):
+                    e.notification_target(self.db, self.cfg, dict(self.item, **changes), "91")
+        self.assertEqual(self.db.execute("SELECT count(*) FROM jobs_v2").fetchone()[0], 0)
+
+    def test_diagnostics(self):
+        for error,label in [(TimeoutError(),"timeout"),(ConnectionError(),"network"),
+                            (ValueError("notice_deleted"),"deleted"),
+                            (ValueError("notice_verification"),"verification"),
+                            (ValueError("贴吧 SDK 未返回内容（29）"),"sdk_error"),
+                            (ValueError("private"),"read_error")]:
+            self.assertEqual(e.notice_error(error), label)

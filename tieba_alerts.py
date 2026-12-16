@@ -35,6 +35,8 @@ STAGES = {
     "readback_unavailable": "暂时无法回读",
     "reply_error": "回复操作未完成",
     "sdk_notifications_unavailable": "通知读取失败",
+    "notification_target_unavailable": "通知目标暂不可读",
+    "notification_processing_error": "通知后续处理异常",
     "water_unavailable": "水楼任务异常",
     "water_batch_paused": "本轮水楼已暂停",
     "engine_error": "任务进程异常",
@@ -44,6 +46,21 @@ STAGES = {
     "reply_preflight_failed": "提交前检查失败",
     "sign_unavailable": "签到状态无法核对",
     "manual_reply": "人工验证",
+}
+NOTICE_REASON = {
+    "verification": "平台要求安全验证",
+    "deleted": "平台明确提示内容已删除",
+    "floor_mismatch": "楼层编号未能核对",
+    "scope_mismatch": "贴吧或主帖不匹配",
+    "not_visible": "当前页未找到目标评论，删除状态未知",
+    "author_mismatch": "评论作者与通知不一致",
+    "empty": "目标没有可读文字",
+    "recipient_unknown": "回复对象无法核实",
+    "invalid_quote": "缺少有效引用楼层",
+    "timeout": "读取超时",
+    "network": "网络连接异常",
+    "sdk_error": "SDK 返回错误",
+    "read_error": "接口或数据解析异常",
 }
 ROLES = {"plan": "选题", "draft": "拟稿", "review": "审核"}
 CHANNELS = {"app_api": "App 接口", "sdk": "SDK", "cdp": "浏览器", "web_form": "浏览器"}
@@ -170,6 +187,11 @@ def incidents(root, now, fault=None):
         stage, status = str(event.get("stage")), str(event.get("state", ""))
         at = number(event["at"])
         key = canonical(str(event.get("key") or ""))
+        if stage in ("notification_target_read", "notification_other_dialogue"):
+            if key.startswith("notice-read-") and key in tasks:
+                tasks[key].update(recovered=True, at=at)
+                tasks[key]["info"].append("已确认是旁人对话，正常跳过" if stage == "notification_other_dialogue" else "目标已可读")
+            continue
         if stage in ("readback", "topic_cycle") and status in FINISHED:
             if key and key in tasks:
                 tasks[key]["recovered"] = True
@@ -199,6 +221,14 @@ def incidents(root, now, fault=None):
         elif "browse-" in key:
             row["kind"] = "browse"
         reason = STAGES[stage]
+        if stage in ("notification_target_unavailable", "notification_processing_error"):
+            row["recovered"] = False
+            if status in NOTICE_REASON:
+                reason += " · " + NOTICE_REASON[status]
+            if stage == "notification_target_unavailable" and status in NOTICE_REASON:
+                row["info"].append("未进入回帖流程")
+            if number(event.get("elapsed_ms")):
+                row["info"].append(f"用时 {number(event['elapsed_ms'])} ms")
         if stage == "topic_verification_retry":
             row["retry"] = max(row["retry"] + 1, number(event.get("attempt")))
         if stage == "manual_reply" and status == "expired":

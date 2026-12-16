@@ -42,6 +42,21 @@ class TestAlerts(unittest.TestCase):
     def items(self):
         return incidents(self.root, self.now)["items"]
 
+    def test_read_alert_recovers_and_redacts(self):
+        key = "notice-read-12345001"
+        self.event(key, "notification_target_unavailable", kind="followup",
+                   state="not_visible", reason="PRIVATE", sdkCode=29)
+        first = self.items()[0]
+        self.assertIn("删除状态未知", first["reason"])
+        self.assertNotIn("PRIVATE", str(first))
+        self.assertNotIn("12345001", str(first))
+        self.event(key, "notification_other_dialogue", state="skipped")
+        self.assertEqual(self.items()[0]["level"], "ok")
+
+    def test_skip_not_an_alert(self):
+        self.event("notice-read-12345002", "notification_other_dialogue", state="skipped")
+        self.assertEqual(self.items(), [])
+
     def test_cdp_retries_one_result(self):
         key = "auto-topic-2026-01-03-1300"
         self.event("2026-01-03-topic-13:00", "scheduled_failure")

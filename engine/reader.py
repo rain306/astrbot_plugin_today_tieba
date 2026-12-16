@@ -29,6 +29,7 @@ PARAMETERS = {
     "tieba_dialogues": ("board", "tid"),
     "tieba_thread_tree": ("board", "tid"),
     "tieba_sub_replies": ("board", "tid", "pid"),
+    "tieba_notice_floor": ("board", "tid", "pid"),
 }
 
 
@@ -204,7 +205,20 @@ async def invoke(method, args, bduss=""):
         result = await client.get_comments(
             int(tid), int(pid), pn=1, sort=CommentSortType.DESC
         )
+        if method == "tieba_notice_floor" and result.err is not None:
+            message = str(result.err)
+            if re.search(r"验证码|安全验证|人机验证", message):
+                raise ValueError("notice_verification")
+            if re.search(r"(?:帖子|回复|评论|楼层|贴子).{0,6}(?:已被删除|已删除|被删除)", message):
+                raise ValueError("notice_deleted")
+            if re.search(r"超时|timed? ?out", message, re.I):
+                raise TimeoutError("notice_timeout")
         check(result, board, tid)
+        if method == "tieba_notice_floor":
+            # The notification can quote another comment instead of a floor.
+            pid = str(result.post.pid)
+            if not IDENTIFIER.fullmatch(pid) or str(result.post.tid) != tid:
+                raise ValueError("parent mismatch")
         if str(result.post.pid) != pid:
             raise ValueError("parent mismatch")
         return {

@@ -125,6 +125,7 @@ class legacy:
                 "sdkCode",
                 "errorMessage",
                 "elapsed_ms",
+                "floor",
                 "status",
                 "count",
             )

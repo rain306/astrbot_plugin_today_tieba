@@ -485,6 +485,7 @@ class Console:
                             body=str(j.get("body") or j.get("skip_reason") or j.get("reason") or "")[:1400],
                             context=j.get("notice_context") if k=="followup" else None,
                             notice=j.get("notice_kind") if k=="followup" else None,
+                            voice=j.get("voice"),
                             otherDialogue=j.get("notice_result") == "other_dialogue",
                             label=state,
                             media=(

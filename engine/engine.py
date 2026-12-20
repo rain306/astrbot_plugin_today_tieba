@@ -16,6 +16,7 @@ from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
+import turn_style
 import activity_records
 import notice_policy
 import topic_relevance
@@ -770,10 +771,36 @@ def reply_content(
     guide += faces.instructions(
         cfg, target != "top", ROOT, board_scope(cfg), prompt, image_prompt
     )
+    offers, previous, prior, scores = [], [], [], {}
+    if cfg.get("turn_enabled", True) and scene in ("chat","joke") and not activity and not image_prompt:
+        try:
+            previous, prior, scores = turn_style.history(
+                ROOT, active_persona, board_scope(cfg), context.get("tid"),
+                max(1,min(60,int(cfg.get("turn_history",20)))),cfg.get("turn_feedback",True))
+            if cfg.get("use_shared_learning",True):
+                found = rpc("shared",dict(turn_examples=True,persona=active_persona,
+                    text=prompt["当前要回应的内容"][:220], prior=prior,scores=scores,follow=bool(history)))
+                if isinstance(found,list):
+                    offers=found[:3]
+        except Exception as exc:
+            legacy.log(stage="turn_reference_unavailable",state=type(exc).__name__)
+        if offers and isinstance(recall,dict):
+            recall.pop("接梗思路",None)
+            if str(recall.get("引文","")).startswith("已通过跨话题盲测"):
+                recall.pop("引文")
+        if offers:
+            guide=guide.replace("只输出一两句纯文本，不合适就只输出 SKIP。","正文一两句，实在不合适则正文填 SKIP。")
+        guide += turn_style.prepare(prompt,cfg,previous,offers,bool(history))
     for attempt in range(2):
         if attempt and not dry and not model_window(cfg, datetime.now(ZONE)):
             break
         body = model(cfg, "draft", guide, prompt).strip()
+        body, chosen = turn_style.parse(body,offers)
+        if offers and not body:
+            if audit is not None:
+                audit["skip_reason"]="接话格式无效，未提交。"
+            guide += '\n请严格输出指定 JSON，不加代码块。'
+            continue
         body, want_picture = faces.decode(body, cfg, target != "top")
         if faces.TOKEN.sub("", body).strip().upper() == "SKIP":
             if audit is not None:
@@ -786,6 +813,13 @@ def reply_content(
             history,
             pairs,
         )
+        if not issue and any(near_notice_copy(body,o["example"][1]) for o in offers):
+            issue="照搬了接话示例"
+        if not issue and previous and turn_style.duplicate(body,previous,prompt["当前要回应的内容"]):
+            issue="与同帖旧回复过于相似，换一个具体后果"
+        if audit is not None and (offers or previous):
+            audit["voice"]={"offered":[[v["source"],v["id"]] for v in offers],
+                            "marked":chosen is not False,"selected":chosen or None if not issue else None,"history":len(previous),"attempt":attempt+1}
         legacy.log(
             stage="reply_style",
             scene=scene,
@@ -2315,6 +2349,7 @@ def browse(db, cfg, day, dry=False, *, writing=True):
                     "tid": tid,
                     "title": context["title"],
                 }
+                if audit.get("voice"): job["voice"] = audit["voice"]
                 reply_target(job, target, targets, body)
                 if not dry and audit.get("want_picture"):
                     choose_reply_meme(
@@ -2587,6 +2622,7 @@ def chat_reply(db, cfg, day, request, context):
         "title": context["title"],
         "chat_request": request,
     }
+    if audit.get("voice"): job["voice"] = audit["voice"]
     reply_target(job, target, targets, body)
     if not request.get("image_prompt") and audit.get("want_picture"):
         choose_reply_meme(
@@ -3708,6 +3744,7 @@ def respond_to_notification(
         audit=audit,
         notification_history=history[:5],
     )
+    if audit.get("voice"): job["voice"] = audit["voice"]
     if trace := audit.get("notice_context"):
         job["notice_context"] = trace
     if not selected:
@@ -3895,6 +3932,11 @@ def sdk_followup(db, cfg, state, day):
             legacy.log(stage="notification_other_dialogue", key=log_key, forum=board,
                        kind="followup", state="skipped", floor=floor)
             continue
+        if cfg.get("turn_enabled",True) and cfg.get("turn_feedback",True) and target[2]:
+            try:
+                turn_style.react(db,current_default_persona()[0],board,item,target[1],state["actor"])
+            except Exception as exc:
+                legacy.log(stage="turn_feedback_unavailable",state=type(exc).__name__)
         legacy.log(stage="notification_target_read", key=log_key, kind="followup",
                    forum=board, state="resolved")
         try:

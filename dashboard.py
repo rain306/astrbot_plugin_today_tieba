@@ -126,6 +126,20 @@ class Dashboard:
         except sqlite3.Error:
             values = ["—"] * 3
         metrics = list(zip(["已确认互动", "待核对", "跳过与拦截"], values))
+        def trace_counts():
+            path=p.runtime/"state"/"replies.sqlite3"
+            if not path.exists():return []
+            with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True,timeout=1)) as conn:
+                a,b=conn.execute("""SELECT count(*),count(json_extract(job,'$.voice.selected'))
+                    FROM jobs_v2 WHERE day=? AND status='verified' AND json_array_length(job,'$.voice.offered')>0""",(day,)).fetchone()
+                n=0
+                if conn.execute("SELECT 1 FROM sqlite_master WHERE name='voice_reactions'").fetchone():
+                    n=conn.execute("SELECT count(*) FROM voice_reactions WHERE created>strftime('%s','now','-30 days')").fetchone()[0]
+                return [["今日有候选的已发回复",a],["今日模型自报选用",b],["近30天有效反馈",n]]
+        try:
+            metrics.extend(await asyncio.to_thread(trace_counts))
+        except sqlite3.Error:
+            pass
         enabled = bool(c.get("enabled", True))
         active = bool(
             enabled

@@ -118,6 +118,9 @@ class Coordinator:
             s = ctx.get_registered_star("astrbot_plugin_today_learning")
             if not s or not s.activated:
                 return {}
+            if r.get("turn_examples"):
+                fn = getattr(s.star_cls, "tieba_examples", None)
+                return await fn(r) if fn else []
             if r.get("event"):
                 return {
                     "stored": await s.star_cls.record_public_activity(

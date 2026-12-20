@@ -820,6 +820,11 @@ async function historyPage(n){
    }
    if(!learn&&x.notice){
     const q=x.context
+    if(x.voice){
+     const refs=(x.voice.offered||[]).map(([platform,id])=>platform+' · '+id.slice(0,8)+(id===x.voice.selected?zh('（模型选用）',' (selected)'):''))
+     block.append(s(zh('同帖参考 ','Prior replies ')+x.voice.history+' · '+zh('拟稿次数 ','Draft passes ')+x.voice.attempt))
+     if(refs.length)block.append(s(zh('候选手法 ','Examples ')+refs.join(' / ')+(x.voice.selected?'':x.voice.marked?zh(' · 未选用',' · None selected'):zh(' · 未标注',' · Unmarked'))))
+    }
     if(x.otherDialogue)block.append(s(zh('旁人对话 · 未调用模型 · 不占回复额度','Other participants · No model call or reply quota used')))
     block.append(s((x.notice==='mention'?'@':'普通通知')+(q?' · '+q.intent+' · '+zh('同串已回 ','Previous ')+q.previous+zh(' 次 · 抽取 ',' · Chance ')+q.base+'% → '+q.effective+'%':'')))
    }

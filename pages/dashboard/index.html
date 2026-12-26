@@ -539,13 +539,83 @@ function savebar(){
   },'primary'))
  }
 }
+function configChecks(){
+ const issues=[],has=k=>Array.isArray(get(k))?get(k).some(v=>String(v).trim()):!!get(k)
+ const need=(ok,g,reason)=>{if(!ok)issues.push([g,reason])}
+ const available=k=>{const f=config.fields.find(f=>f.key===k),id=effective(k)
+  return !!id&&(config.choices[f?._special||'select_provider']||[]).includes(id)}
+ const ready=k=>config.accounts?.[k]?.state==='ready'
+ if(learn){
+  const video=get('bili_learning_enabled'),tb=get('tieba_learning_enabled'),zhihu=get('zhihu_enabled'),feedback=get('style_feedback_enabled'),coach=get('coach_enabled')
+  if(video){
+   need(['bili_video_ids','bili_uids','bili_topics','bili_take_whale'].some(has),'video','B 站缺少视频来源')
+   need(available('bili_vision_provider'),'media','请选择视频画面模型')
+   need(available('bili_audio_provider'),'media','请选择音频转写服务')
+   if(config.accounts?.bili?.configured)need(ready('bili'),'login','B 站凭据引用不可用')
+  }
+  if(tb)need(has('tieba_learning_forums'),'tieba','请添加采样贴吧')
+  if(tb&&config.accounts?.tieba?.configured)need(ready('tieba'),'login','贴吧凭据引用不可用')
+  if(zhihu){
+   need(has('zhihu_topics'),'zhihu','请填写知乎主题')
+   need(ready('zhihu'),'login','请配置有效的知乎凭据引用')
+  }
+  if(feedback||coach){
+   need(feedback,'feedback','请启用群聊反馈')
+   need(get('enable_style_learning')&&get('zhihu_auto_adopt_style'),'common','群聊反馈需要开启表达学习和自动采纳')
+   if(data.coach?.adapterMissing)need(false,'feedback','请选择 QQ 适配器')
+   need(has('zhihu_learning_groups'),'feedback','请添加允许学习的 QQ 群')
+   need(get('style_clip_transfer_enabled'),'memory','请启用接梗迁移')
+  }
+  if(coach)need(get('coach_provider')?available('coach_provider'):data.coach?.direct,'coach','请先选择审查模型')
+  if(video||tb||zhihu||feedback){
+   need(available('public_learning_provider'),'common','请检查全局学习模型或主模型')
+   need(available('content_provider'),'common','请检查内容模型或主模型')
+   need(available('public_persona_id'),'common','请检查共享人格或默认人格')
+  }
+  if(get('recall_enabled')&&get('enable_memory'))need(available('recall_provider'),'memory','请检查语义召回向量模型')
+ }else if(get('enabled')){
+  const scopes=data.boardChecks||[]
+  const sign=get('sign_enabled')&&(has('sign_only_forums')||get('sign_follow_list'))
+  need(scopes.length||sign||has('read_forums')||has('follow_forums'),'common','请先设置目标贴吧')
+  if(get('follow_enabled'))need(has('follow_forums'),'following','请填写关注名单')
+  if(scopes.some(v=>v.account)||sign||get('follow_enabled'))need(ready('tieba'),'login','账号操作需要可读取的贴吧登录配置')
+  if(scopes.some(v=>v.models)){
+   need(available('global_decision_provider'),'common','请检查决策模型或主模型')
+   need(available('global_content_provider'),'common','请检查内容模型或主模型')
+   need(available('persona_id'),'common','请检查使用的人格')
+  }
+  for(const b of scopes){
+   need(!b.water,'water',b.name+'吧 · 请在该吧配置中填写水楼帖子 ID')
+   need(!b.browser,'browser',b.name+'吧 · 请检查浏览器增强开关和调试地址')
+   need(!b.times,'posting',b.name+'吧 · 请设置自主发帖时间')
+  }
+ }
+ return issues
+}
+function healthPanel(){
+ const issues=configChecks(),panel=box(h(zh('配置检测','Configuration check')))
+ panel.append(s(issues.length?zh('有 '+issues.length+' 项需要检查','Items to check: '+issues.length):zh('已检查的基础配置未发现缺项','No missing basic settings detected')))
+ if(config.changed||changes.size)panel.append(p(zh('配置有变更，保存并重载后重新检查。','Save and reload to recheck.')))
+ for(const [key,msg] of issues)panel.append(tools(el('span',msg),button(zh('前往配置','Configure'),()=>go(key==='login'?'login':'settings',key==='login'?'':key),'mini')))
+ panel.append(s(zh('仅检查配置和本地引用，不测试额度、登录状态或网络。','Settings only. No quota, session or network tests.')))
+ if(learn&&data.coach){
+  const c=data.coach
+  panel.append(tools(el('strong',zh('定期风格审查','Style review')),s(c.state+(c.model?' · '+c.model:'')),button(zh('设置','Settings'),()=>go('settings','coach'),'mini')))
+  if(get('coach_enabled'))for(const row of c.items){
+   panel.append(p(row.label+' · '+row.pending+'/'+row.minimum+' 条反馈'+(row.last?' · '+row.last+' '+row.status+'（'+row.size+' 条） · 最早下轮 '+row.next:'')))
+   if(row.tips.length)panel.append(s(row.tips.join(' ')+' · 有效至 '+row.until))
+  }
+ }
+ return panel
+}
+
 function home(n){
  const art=el('div',null,'art')
  coast(art)
  art.append(h(data.summary),p(data.extra))
  const shortcuts=learn?[['贴吧','tieba'],['B 站','video'],['知乎','zhihu'],['QQ 群','feedback']]:[['读帖','reading'],['回帖','replies'],['发帖','posting'],['签到','sign']]
  art.append(tools(...shortcuts.map(([k,g],i)=>button(k,()=>go('settings',g),(learn?data.rows[i]?.[3]:get(['read_enabled','top_level_enabled','topic_enabled','sign_enabled'][i]))?'on':''))))
- n.append(art,add(el('div',null,'stats'),...data.metrics.map(([name,v])=>box(s(name),el('b',v,'mono')))))
+ n.append(art,healthPanel(),add(el('div',null,'stats'),...data.metrics.map(([name,v])=>box(s(name),el('b',v,'mono')))))
  if(learn&&data.delta?.status){
   const u=data.delta
   n.append(box(line(zh('归档补学','Archive recovery'),[u.video,u.phase,u.issue].filter(Boolean).join(' · '),u.done+'/'+u.total+' · '+u.status,u.status!=='paused'),tools(s(zh('已新增采纳 ','Newly adopted ')+u.active+(u.usage?.yuan!=null?' · ≈ ¥'+u.usage.yuan.toFixed(2):'')+(u.usage?.unknown?' · '+u.usage.unknown+zh(' 次未计价',' unpriced'):'')),button(zh('查看视频','View videos'),()=>go('video'),'mini'))))

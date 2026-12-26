@@ -237,6 +237,7 @@ class Dashboard:
                 alerts=alerts,
                 steps=steps,
                 metrics=metrics,
+                boardChecks=board_checks(c, scopes),
                 partners=partners,
                 rows=rows,
                 timeline=timeline,
@@ -245,3 +246,35 @@ class Dashboard:
                 time=now.strftime("%m-%d %H:%M:%S"),
             ),
         )
+
+def board_checks(c, scopes):
+    """Only expose effective requirements, never identity or endpoints."""
+    if not c.get("enabled", True):
+        return []
+    home = str(c.get("write_forum", "")).removesuffix("吧")
+    writable = {home} if home else set()
+    for row in c.get("forum_profiles", []):
+        name = str(row.get("forum","")).removesuffix("吧")
+        if row.get("profile_enabled",True) and row.get("profile_write_enabled"):
+            writable.add(name)
+        else:
+            writable.discard(name)
+    result = []
+    for name,(v,_) in scopes.items():
+        if not name:
+            continue
+        write = name in writable
+        posting = write and v.get("topic_enabled") and (
+            v.get("topic_auto_enabled") or v.get("chat_publish_topic_enabled"))
+        lanes = [("top_level_enabled","top_transport"),("nested_enabled","nested_transport"),
+                 ("reply_notifications_enabled","nested_transport"),("mentions_enabled","nested_transport")]
+        browser = write and (posting or v.get("like_enabled") or any(
+            v.get(s) and (v.get(t) or c.get("global_reply_transport"))=="cdp" for s,t in lanes))
+        need = write and (posting or v.get("like_enabled") or any(v.get(k) for k,_ in lanes))
+        tid = v.get("forum_water_tid") or (c.get("default_water_tid") if name==home else "")
+        result.append(dict(name=name, account=bool(write and (need or v.get("water_enabled") or v.get("sign_enabled"))),
+            models=bool(need or (v.get("read_enabled") and v.get("read_summary_enabled"))),
+            water=bool(write and v.get("water_enabled") and (not str(tid or "").isdigit() or not str(tid).strip("0"))),
+            browser=bool(browser and not(c.get("cdp_enabled") and c.get("cdp_endpoint"))),
+            times=bool(posting and v.get("topic_auto_enabled") and not v.get("topic_times"))))
+    return result

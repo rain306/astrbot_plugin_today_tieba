@@ -147,9 +147,11 @@ class Coordinator:
             return True
         return {}
 
+    def _worker_files(self):
+        return fields(self.p.config, "tieba", self.path), str(self.path.resolve())
+
     async def run_child(self, mode="scheduled"):
-        cfg = self.p.config
-        login = fields(cfg, "tieba", self.path)
+        login, runtime = await asyncio.to_thread(self._worker_files)
         model = None
         with contextlib.suppress(ValueError, KeyError, RuntimeError):
             model = await self.p.context.get_using_provider_async()
@@ -167,7 +169,7 @@ class Coordinator:
             main=provider,
             providers=providers,
             config=self.p.resolved_config,
-            runtime=str(self.path.resolve()),
+            runtime=runtime,
             paths=list(filter(None, sys.path)),
         )
         child = await asyncio.create_subprocess_exec(
@@ -219,15 +221,21 @@ class Coordinator:
                     await child.wait()
             self.process = None
 
+    def _has_chat_job(self):
+        return any((self.p.mailbox / "inbox").glob("*.json"))
+
     async def loop(self):
         self.lease(True)
         last = None
         while True:
             try:
                 minute = int(time.time() // 60)
-                ready = self.wake.is_set() or any(
-                    (self.p.mailbox / "inbox").glob("*.json")
-                )
+                ready = False
+                if last == minute and not self.wake.is_set() and self.p.config.get("enabled", True):
+                    ready = await asyncio.to_thread(self._has_chat_job)
+                    minute = int(time.time() // 60)
+                # Enqueues can wake the worker while its inbox is being checked.
+                ready = ready or self.wake.is_set()
                 self.wake.clear()
                 if self.p.config.get("enabled", True) and (last != minute or ready):
                     mode = "scheduled" if last != minute else "chat"

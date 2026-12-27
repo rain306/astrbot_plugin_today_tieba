@@ -40,6 +40,98 @@ DRAW_CANCEL = re.compile(
 RECENT_LINK_SECONDS = 15 * 60
 
 
+def _mail_stamp(path):
+    try:
+        info = path.stat()
+    except FileNotFoundError:
+        return None
+    return (info.st_ino, info.st_mtime_ns, info.st_ctime_ns, info.st_size)
+
+
+class _TopicMailbox:
+    """Single-consumer mailbox. Run filesystem operations outside the event loop."""
+
+    def __init__(self, root):
+        self.root = root
+        self.snapshot = None
+        self.recheck = 0
+        self.seen = {}
+
+    def scan(self):
+        inbox = self.root / "inbox"
+        results = self.root / "results"
+        notified = self.root / "notified"
+        if next(inbox.glob("*.json"), None):
+            wake = inbox / ".wake"
+            wake.unlink(missing_ok=True)
+            wake.touch()
+        # The engine publishes via replace(). Also catch in-place edits periodically.
+        stamp = (_mail_stamp(results), _mail_stamp(notified))
+        now = time.monotonic()
+        if self.snapshot == stamp and now < self.recheck:
+            # A marker can be created and released in one filesystem clock tick.
+            if all(marker is None or marker.exists() for _, marker in self.seen.values()):
+                return []
+        seen = {}
+        pending = []
+        for path in results.glob("*.json"):
+            try:
+                version = _mail_stamp(path)
+                if version is None:
+                    continue
+                previous = self.seen.get(path)
+                if previous and version == previous[0]:
+                    marker = previous[1]
+                    if marker is None or marker.exists():
+                        seen[path] = previous
+                        continue
+                result = json.loads(path.read_text(encoding="utf8"))
+                if (not isinstance(result, dict) or result.get("action") != "publish_topic"
+                        or not isinstance(result.get("notify_umo"), str)):
+                    seen[path] = (version, None)
+                    continue
+                verified = result.get("state") == "verified"
+                suffix = "-verified" if verified else "-published" if result.get("url") else ""
+                required = ("title", "url") if suffix else ("note",)
+                if any(key not in result for key in required):
+                    logger.warning("贴吧任务回执字段不完整，暂时跳过")
+                    seen[path] = (version, None)
+                    continue
+                marker = notified / (path.stem + suffix + ".json")
+                seen[path] = (version, marker)
+                if not marker.exists():
+                    pending.append((path, version, marker, result))
+            except (OSError, ValueError) as exc:
+                logger.warning("贴吧任务回执暂时无法读取 (%s)", type(exc).__name__)
+        # Recheck pending deliveries next tick, including a failed send with no marker.
+        self.snapshot = None if pending else stamp
+        self.recheck = now + 30
+        self.seen = seen
+        return pending
+
+    @staticmethod
+    def reserve(path, version, marker):
+        if _mail_stamp(path) != version:
+            return False
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with marker.open("x"):
+                pass
+        except FileExistsError:
+            return False
+        return True
+
+    async def claim(self, path, version, marker):
+        task = asyncio.create_task(asyncio.to_thread(self.reserve, path, version, marker))
+        try:
+            return await asyncio.shield(task)
+        except asyncio.CancelledError:
+            # No send was attempted yet. Do not strand a marker when a reload interrupts I/O.
+            if await task:
+                await asyncio.to_thread(marker.unlink, missing_ok=True)
+            raise
+
+
 class TodayTieba(Star):
     def __init__(self, context: Context, config: AstrBotConfig):
         super().__init__(context)
@@ -406,39 +498,16 @@ class TodayTieba(Star):
         return "当前 QQ 会话中没有查到这个任务。"
 
     async def deliver_topics(self):
-        inbox = self.mailbox / "inbox"
-        results = self.mailbox / "results"
-        notified = self.mailbox / "notified"
+        mailbox = _TopicMailbox(self.mailbox)
         while True:
             try:
-                if next(inbox.glob("*.json"), None):
-                    wake = inbox / ".wake"
-                    wake.unlink(missing_ok=True)
-                    wake.touch()
-                for path in results.glob("*.json"):
-                    result = json.loads(path.read_text(encoding="utf8"))
-                    umo = result.get("notify_umo")
-                    if result.get("action") != "publish_topic" or not isinstance(
-                        umo, str
-                    ):
-                        continue
-                    verified = result.get("state") == "verified"
-                    suffix = (
-                        "-verified"
-                        if verified
-                        else "-published"
-                        if result.get("url")
-                        else ""
-                    )
-                    marker = notified / (path.stem + suffix + ".json")
-                    if marker.exists():
-                        continue
-                    notified.mkdir(parents=True, exist_ok=True)
-                    try:
-                        with marker.open("x"):
-                            pass
-                    except FileExistsError:
-                        continue
+                started = time.monotonic()
+                pending = await asyncio.to_thread(mailbox.scan)
+                elapsed = time.monotonic() - started
+                if elapsed >= 2:
+                    logger.warning("贴吧通知扫描等待 %.2fs（含调度时间）", elapsed)
+                for path, version, marker, result in pending:
+                    umo = result["notify_umo"]
                     if result.get("state") == "verified":
                         section = (
                             f"的「{result['section']}」分区"
@@ -450,12 +519,14 @@ class TodayTieba(Star):
                         message = f"《{result['title']}》已发布，分区仍在回读核对。\n{result['url']}"
                     else:
                         message = f"目标贴吧发帖任务结果：{result['note']}"
+                    if not await mailbox.claim(path, version, marker):
+                        continue
                     if await self.context.send_message(
                         umo, MessageChain().message(message)
                     ):
-                        marker.write_text("sent\n", encoding="utf8")
+                        await asyncio.to_thread(marker.write_text, "sent\n", encoding="utf8")
                     else:
-                        marker.unlink(missing_ok=True)
+                        await asyncio.to_thread(marker.unlink, missing_ok=True)
             except Exception:
                 logger.exception("Tieba chat completion delivery failed")
             await asyncio.sleep(5)

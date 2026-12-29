@@ -67,3 +67,9 @@ class TurnTests(unittest.TestCase):
         t.react(db,"p","f",item,dict(event,author_id="9"),"3")
         self.assertEqual(db.execute("select persona from voice_reactions").fetchall(),[("p",)])
         db.close()
+    def test_offer_is_optional(self):
+        prompt = {"当前要回应的内容":"看见新公告没"}
+        guide = t.prepare(prompt, {}, [], [{"example":"问答","id":"a"}], False)
+        self.assertIn("以对方原话为准", guide)
+        self.assertIn("未用填0", prompt["输出要求"])
+        self.assertEqual(t.parse('{"reply":"刚看完","choice":0}',[{"id":"a"}]),("刚看完",None))

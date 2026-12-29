@@ -118,8 +118,8 @@ def prepare(prompt, cfg, previous, offers, follow):
     if follow:
         guide+=" 本轮优先接住对方对上一句的改动，顺下去再拐弯。"
     if offers:
-        prompt["输出要求"]='在心里先试两种：一句自然回嘴，一句借例句的思路换成眼前的细节。择优只返回一个JSON对象。reply是正文，choice为实际参照的例句序号，无则0。'
-        guide+=' 只输出 JSON 对象 {"reply":"正文或SKIP","choice":0}。正文沿用前述表情规则。choice 填实际用的接法序号。借了转折、换了人物和场景也算借鉴。独立想出的就填0，不为编号硬套。不要在正文提到编号或接法。'
+        prompt["输出要求"]='先看每个示例的转折能否拿眼前细节重演。比随口回更妙才借。只返回JSON，choice写实际借鉴的序号，未用填0，reply写正文。'
+        guide+=' 以对方原话为准，先把问题答通。没贴合的例句就自己回，不硬借。只输出 JSON 对象，只含 reply 和 choice 两个字段，reply 为正文或 SKIP，choice 为整数。正文沿用前述表情规则。choice 填实际用的接法序号。借了转折、换了人物和场景也算借鉴。独立想出的就填0，不为编号硬套。不要在正文提到编号或接法。'
     return guide
 
 def parse(raw, offers):
